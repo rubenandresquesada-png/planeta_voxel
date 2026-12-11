@@ -1,0 +1,1677 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <title>Planeta Vóxel Esférico Completo</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; user-select: none; }
+    body { overflow: hidden; background: #05070d; font-family: system-ui, sans-serif; color: #fff; }
+    #crosshair {
+      position: fixed; top: 50%; left: 50%; width: 16px; height: 16px;
+      transform: translate(-50%, -50%); pointer-events: none; z-index: 10;
+    }
+    #crosshair::before, #crosshair::after {
+      content: ""; position: absolute; background: rgba(255, 255, 255, 0.85);
+    }
+    #crosshair::before { top: 7px; left: 0; width: 16px; height: 2px; }
+    #crosshair::after { top: 0; left: 7px; width: 2px; height: 16px; }
+    #mine-bar-wrap {
+      position: fixed; top: calc(50% + 18px); left: 50%; transform: translateX(-50%);
+      width: 68px; height: 7px; background: rgba(15, 23, 42, 0.85);
+      border: 1px solid rgba(255, 255, 255, 0.35); border-radius: 4px;
+      overflow: hidden; display: none; pointer-events: none; z-index: 12;
+    }
+    #mine-bar-fill { width: 0%; height: 100%; background: linear-gradient(90deg, #38bdf8, #4ade80); }
+    #hud {
+      position: fixed; top: 14px; left: 14px; background: rgba(10, 14, 24, 0.84);
+      padding: 11px 15px; border-radius: 8px; border: 1px solid rgba(255, 255, 255, 0.15);
+      font-size: 13px; line-height: 1.5; z-index: 10; pointer-events: none;
+    }
+    #hud b { color: #7dd3fc; }
+    #net-badge {
+      display: inline-block; padding: 1px 7px; border-radius: 4px; font-weight: 700;
+      background: #1e293b; color: #38bdf8; border: 1px solid #334155;
+    }
+    #chat-box {
+      position: fixed; bottom: 112px; left: 14px; width: 330px; max-width: 85vw;
+      display: flex; flex-direction: column; gap: 5px; z-index: 16; pointer-events: none;
+    }
+    #chat-messages { display: flex; flex-direction: column; gap: 4px; max-height: 160px; overflow: hidden; }
+    .chat-line {
+      background: rgba(10, 14, 24, 0.75); padding: 5px 9px; border-radius: 6px;
+      font-size: 12px; border-left: 3px solid #38bdf8; word-wrap: break-word; transition: opacity 0.4s;
+    }
+    .chat-line.sys { border-left-color: #4ade80; color: #bbf7d0; font-style: italic; }
+    .chat-line b { color: #7dd3fc; }
+    #chat-input-wrap { display: none; pointer-events: auto; }
+    #chat-input {
+      width: 100%; padding: 7px 10px; border-radius: 6px; border: 1px solid #38bdf8;
+      background: rgba(15, 23, 42, 0.95); color: #fff; font-size: 13px; user-select: text; outline: none;
+    }
+    #health-bar {
+      position: fixed; bottom: 92px; left: 50%; transform: translateX(-50%);
+      display: flex; gap: 4px; background: rgba(10, 14, 24, 0.78);
+      padding: 5px 10px; border-radius: 8px; border: 1px solid rgba(255, 255, 255, 0.15);
+      z-index: 15; pointer-events: none; font-size: 16px; line-height: 1;
+    }
+    .heart { color: #ef4444; text-shadow: 0 1px 3px rgba(0, 0, 0, 0.8); }
+    .heart.empty { color: #334155; }
+    #hotbar {
+      position: fixed; bottom: 18px; left: 50%; transform: translateX(-50%);
+      display: flex; gap: 6px; background: rgba(10, 14, 24, 0.88);
+      padding: 8px; border-radius: 10px; border: 1px solid rgba(255, 255, 255, 0.2);
+      z-index: 15; pointer-events: none;
+    }
+    .slot {
+      width: 58px; height: 64px; background: rgba(30, 41, 59, 0.75);
+      border: 2px solid rgba(148, 163, 184, 0.35); border-radius: 7px;
+      display: flex; flex-direction: column; align-items: center; justify-content: space-between;
+      padding: 4px; position: relative; transition: transform 0.1s, border-color 0.1s;
+    }
+    .slot.active { border-color: #38bdf8; background: rgba(2, 132, 199, 0.35); transform: translateY(-4px); }
+    .slot-key { position: absolute; top: 2px; left: 5px; font-size: 10px; color: #94a3b8; font-weight: 700; }
+    .slot-icon { width: 24px; height: 24px; margin-top: 8px; border-radius: 3px; image-rendering: pixelated; border: 1px solid rgba(0, 0, 0, 0.4); }
+    .slot-name { font-size: 9px; color: #cbd5e1; white-space: nowrap; }
+    .slot-count { position: absolute; bottom: 14px; right: 4px; font-size: 11px; font-weight: 800; color: #fff; text-shadow: 1px 1px 2px #000; }
+    #toast {
+      position: fixed; bottom: 132px; left: 50%; transform: translateX(-50%);
+      background: rgba(2, 132, 199, 0.92); padding: 7px 16px; border-radius: 6px;
+      font-size: 13px; font-weight: 600; opacity: 0; transition: opacity 0.25s; pointer-events: none; z-index: 30;
+    }
+    #underwater-tint { position: fixed; inset: 0; background: rgba(14, 116, 144, 0.36); pointer-events: none; z-index: 5; display: none; }
+    #damage-flash { position: fixed; inset: 0; background: rgba(220, 38, 38, 0.36); pointer-events: none; z-index: 6; opacity: 0; transition: opacity 0.18s; }
+    #heal-flash { position: fixed; inset: 0; background: rgba(34, 197, 94, 0.28); pointer-events: none; z-index: 6; opacity: 0; transition: opacity 0.2s; }
+    #sleep-fade {
+      position: fixed; inset: 0; background: #020617; pointer-events: none; z-index: 18;
+      opacity: 0; transition: opacity 0.45s; display: flex; align-items: center; justify-content: center;
+      font-size: 20px; color: #bae6fd; font-weight: 600;
+    }
+    .modal-backdrop { position: fixed; inset: 0; background: rgba(5, 7, 13, 0.8); display: none; align-items: center; justify-content: center; z-index: 25; }
+    .panel-box {
+      background: #0f172a; border: 1px solid #334155; border-radius: 12px; padding: 18px;
+      width: 530px; max-width: 94vw; max-height: 88vh; overflow-y: auto; box-shadow: 0 20px 45px rgba(0, 0, 0, 0.7);
+    }
+    .panel-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; border-bottom: 1px solid #1e293b; padding-bottom: 8px; }
+    .panel-header h2 { font-size: 17px; color: #38bdf8; }
+    .craft-tabs { display: flex; gap: 8px; margin-bottom: 10px; }
+    .tab-btn { padding: 6px 11px; background: #1e293b; border: 1px solid #334155; color: #cbd5e1; border-radius: 6px; font-size: 12px; font-weight: 700; cursor: pointer; }
+    .tab-btn.active { background: #0284c7; border-color: #38bdf8; color: #fff; }
+    .craft-list { display: flex; flex-direction: column; gap: 7px; margin-bottom: 12px; }
+    .recipe-row { display: flex; align-items: center; justify-content: space-between; background: #1e293b; padding: 8px 11px; border-radius: 8px; border: 1px solid #334155; }
+    .recipe-info { display: flex; align-items: center; gap: 10px; }
+    .recipe-info img { width: 26px; height: 26px; image-rendering: pixelated; border-radius: 4px; background: #0f172a; }
+    .recipe-title { font-weight: 700; font-size: 13px; color: #f8fafc; }
+    .recipe-cost { font-size: 11px; color: #94a3b8; }
+    .btn-craft { padding: 6px 12px; background: #0284c7; color: #fff; border: none; border-radius: 6px; font-weight: 700; font-size: 12px; cursor: pointer; }
+    .btn-craft:hover:not(:disabled) { background: #0369a1; }
+    .btn-craft:disabled { background: #334155; color: #64748b; cursor: not-allowed; }
+    .bag-grid { display: flex; flex-wrap: wrap; gap: 6px; padding-top: 10px; border-top: 1px solid #1e293b; }
+    .bag-chip { display: flex; align-items: center; gap: 6px; background: #1e293b; padding: 5px 8px; border-radius: 6px; font-size: 11px; border: 1px solid #334155; cursor: pointer; }
+    .bag-chip:hover { border-color: #38bdf8; background: #26354d; }
+    .bag-chip img { width: 16px; height: 16px; image-rendering: pixelated; }
+    .chest-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-bottom: 12px; }
+    .chest-cell { background: #1e293b; border: 1px solid #475569; border-radius: 8px; padding: 7px 5px; display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 60px; cursor: pointer; position: relative; }
+    .chest-cell:hover { border-color: #facc15; background: #27364f; }
+    .chest-cell.empty { opacity: 0.45; cursor: default; border-style: dashed; }
+    .chest-cell img { width: 24px; height: 24px; image-rendering: pixelated; margin-bottom: 3px; }
+    .chest-cell span { font-size: 10px; color: #e2e8f0; text-align: center; }
+    .chest-cell b { position: absolute; top: 4px; right: 6px; font-size: 11px; color: #fde047; }
+    .furnace-layout { display: flex; align-items: center; justify-content: center; gap: 18px; margin: 14px 0 18px; }
+    .f-col { display: flex; flex-direction: column; align-items: center; gap: 8px; }
+    .f-slot { width: 72px; height: 68px; background: #1e293b; border: 2px solid #475569; border-radius: 8px; display: flex; flex-direction: column; align-items: center; justify-content: center; cursor: pointer; position: relative; font-size: 10px; text-align: center; padding: 4px; }
+    .f-slot:hover { border-color: #f97316; }
+    .f-slot img { width: 26px; height: 26px; image-rendering: pixelated; margin-bottom: 2px; }
+    .f-slot b { position: absolute; top: 3px; right: 5px; font-size: 11px; color: #fde047; }
+    .f-arrow { width: 74px; height: 12px; background: #1e293b; border: 1px solid #475569; border-radius: 6px; overflow: hidden; }
+    .f-arrow-fill { width: 0%; height: 100%; background: linear-gradient(90deg, #f97316, #facc15); }
+    #overlay { position: fixed; inset: 0; background: rgba(5, 7, 13, 0.88); display: flex; flex-direction: column; align-items: center; justify-content: center; z-index: 20; text-align: center; padding: 20px; }
+    .lobby-card { background: #0f172a; border: 1px solid #334155; border-radius: 14px; padding: 22px 26px; max-width: 510px; width: 100%; box-shadow: 0 20px 50px rgba(0, 0, 0, 0.7); }
+    .lobby-card h1 { font-size: 23px; margin-bottom: 8px; color: #38bdf8; }
+    .lobby-card p { font-size: 13.5px; color: #cbd5e1; margin-bottom: 14px; }
+    .net-box { background: #1e293b; border: 1px solid #334155; border-radius: 10px; padding: 12px; margin-bottom: 14px; display: flex; flex-direction: column; gap: 9px; }
+    .net-row { display: flex; gap: 8px; justify-content: center; align-items: center; flex-wrap: wrap; }
+    .lobby-card input[type="text"] { padding: 7px 11px; border-radius: 6px; border: 1px solid #475569; background: #0f172a; color: #fff; font-size: 13px; text-align: center; user-select: text; width: 175px; font-weight: 600; }
+    .btn-primary { padding: 10px 20px; background: #0284c7; color: #fff; border: none; border-radius: 6px; font-weight: 700; font-size: 14px; cursor: pointer; }
+    .btn-primary:hover { background: #0369a1; }
+    .btn-green { padding: 8px 14px; background: #16a34a; color: #fff; border: none; border-radius: 6px; font-weight: 700; font-size: 13px; cursor: pointer; }
+    .btn-sec { padding: 7px 12px; background: #1e293b; border: 1px solid #475569; color: #e2e8f0; border-radius: 6px; font-size: 12px; cursor: pointer; }
+    .btn-sec:hover { background: #334155; }
+    #room-code-display { font-family: monospace; font-size: 15px; font-weight: 800; color: #4ade80; background: #0f172a; padding: 5px 11px; border-radius: 6px; border: 1px dashed #4ade80; user-select: text; cursor: pointer; }
+  </style>
+  <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+</head>
+<body>
+  <div id="underwater-tint"></div>
+  <div id="damage-flash"></div>
+  <div id="heal-flash"></div>
+  <div id="sleep-fade">Descansando hasta el amanecer...</div>
+  <div id="crosshair"></div>
+  <div id="mine-bar-wrap"><div id="mine-bar-fill"></div></div>
+  <div id="toast"></div>
+  <div id="hud">
+    <div><b>PLANETA CUBE-SPHERE</b> | Sala: <span id="net-badge">Solo / Local</span> | Amigos: <b id="peer-count">0</b> | <span id="time-info">Día</span></div>
+    <div><b>WASD</b>: Mover | <b>Espacio</b>: Saltar/Nadar | <b>E</b>: Crafteo | <b>Enter</b>: Chat | <b>L</b>: Linterna (<span id="torch-state">ON</span>) | <b>M</b>: Audio (<span id="audio-state">ON</span>)</div>
+    <div><b>Clic Izq</b>: Minar/Atacar | <b>Clic Der</b>: Colocar/Usar/Comer | <b>1-9/Rueda</b>: Hotbar (<b id="tool-info">Mano</b>) | <b>G</b>: Guardar</div>
+  </div>
+  <div id="chat-box">
+    <div id="chat-messages"></div>
+    <div id="chat-input-wrap"><input type="text" id="chat-input" maxlength="90" placeholder="Escribe un mensaje y pulsa Enter..." /></div>
+  </div>
+  <div id="health-bar"></div>
+  <div id="hotbar"></div>
+
+  <div id="crafting-modal" class="modal-backdrop">
+    <div class="panel-box" onclick="event.stopPropagation()">
+      <div class="panel-header"><h2>Mesa de Crafteo</h2><button class="btn-sec" id="btn-close-craft">Cerrar (E)</button></div>
+      <div class="craft-tabs">
+        <button class="tab-btn active" id="tab-tools">Herramientas y Espadas</button>
+        <button class="tab-btn" id="tab-blocks">Hornos, Cofres, Camas y Bloques</button>
+      </div>
+      <div class="craft-list" id="recipe-list"></div>
+      <div style="font-size:12px;color:#94a3b8;margin-bottom:6px">Mochila (clic para equipar en casilla activa):</div>
+      <div class="bag-grid" id="bag-grid"></div>
+    </div>
+  </div>
+
+  <div id="chest-modal" class="modal-backdrop">
+    <div class="panel-box" onclick="event.stopPropagation()">
+      <div class="panel-header"><h2>Cofre Compartido (<span id="chest-coord-label"></span>)</h2><button class="btn-sec" id="btn-close-chest">Cerrar (E)</button></div>
+      <div style="font-size:12px;color:#facc15;margin-bottom:8px">Contenido del Cofre (clic para retirar):</div>
+      <div class="chest-grid" id="chest-slots-grid"></div>
+      <div style="font-size:12px;color:#94a3b8;margin-bottom:6px">Tu Mochila (clic para guardar):</div>
+      <div class="bag-grid" id="chest-player-bag"></div>
+    </div>
+  </div>
+
+  <div id="furnace-modal" class="modal-backdrop">
+    <div class="panel-box" onclick="event.stopPropagation()">
+      <div class="panel-header"><h2>Horno de Fundición (<span id="furnace-coord-label"></span>)</h2><button class="btn-sec" id="btn-close-furnace">Cerrar (E)</button></div>
+      <div style="font-size:12px;color:#cbd5e1;text-align:center">Cocina Carne Cruda (+4 ♥) o purifica menas de Oro y Diamante usando Carbón o Madera.</div>
+      <div class="furnace-layout">
+        <div class="f-col">
+          <div class="f-slot" id="f-slot-in" title="Clic para retirar"></div>
+          <div style="font-size:11px;color:#fb923c">🔥 <span id="f-burn-txt">Apagado</span></div>
+          <div class="f-slot" id="f-slot-fuel" title="Clic para retirar"></div>
+        </div>
+        <div class="f-arrow"><div class="f-arrow-fill" id="f-progress-fill"></div></div>
+        <div class="f-col">
+          <div class="f-slot" id="f-slot-out" style="border-color:#facc15" title="Clic para recoger"></div>
+          <span style="font-size:11px;color:#94a3b8">Resultado</span>
+        </div>
+      </div>
+      <div style="font-size:12px;color:#94a3b8;margin-bottom:6px">Mochila (clic para cargar material o combustible):</div>
+      <div class="bag-grid" id="furnace-player-bag"></div>
+    </div>
+  </div>
+
+  <div id="overlay">
+    <div class="lobby-card">
+      <h1>Planeta Vóxel Supervivencia</h1>
+      <p>Horno de fundición, comida cocinada, cofres compartidos, criaturas con IA radial y multijugador P2P en una esfera vóxel.</p>
+      <div class="net-box">
+        <div class="net-row">
+          <input type="text" id="player-name-input" placeholder="Tu nombre" maxlength="14" value="Jugador" />
+          <button class="btn-green" id="btn-host">Crear Sala Online (Host)</button>
+        </div>
+        <div id="host-info-row" style="display:none;font-size:12px;color:#cbd5e1">
+          Código de sala (clic para copiar): <span id="room-code-display">---</span>
+        </div>
+        <div style="border-top:1px solid #334155;padding-top:9px" class="net-row">
+          <input type="text" id="join-code-input" placeholder="Código de sala..." />
+          <button class="btn-sec" id="btn-join">Unirse a Sala</button>
+        </div>
+        <div id="net-status-text" style="font-size:12px;color:#94a3b8">Estado: Modo local listo</div>
+      </div>
+      <button class="btn-primary" id="btn-play">Entrar al Planeta</button>
+      <div style="margin-top:12px;display:flex;gap:8px;justify-content:center;flex-wrap:wrap">
+        <button class="btn-sec" id="btn-export">Exportar (.JSON)</button>
+        <button class="btn-sec" id="btn-import">Importar (.JSON)</button>
+        <button class="btn-sec" id="btn-reset">Reiniciar planeta</button>
+        <input type="file" id="file-input" accept=".json" style="display:none" />
+      </div>
+    </div>
+  </div>
+
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://unpkg.com/three@0.160.0/build/three.module.js"
+      }
+    }
+  </script>
+
+  <script type="module">
+    import * as THREE from 'three';
+
+    const SoundEngine = {
+      ctx: null, noiseBuffer: null, muted: false,
+      init() {
+        if (!this.ctx) {
+          const AC = window.AudioContext || window.webkitAudioContext;
+          this.ctx = new AC();
+          const len = Math.floor(this.ctx.sampleRate * 1.5);
+          this.noiseBuffer = this.ctx.createBuffer(1, len, this.ctx.sampleRate);
+          const d = this.noiseBuffer.getChannelData(0);
+          for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
+        }
+        if (this.ctx.state === 'suspended') this.ctx.resume();
+      },
+      toggleMute() {
+        this.muted = !this.muted;
+        document.getElementById('audio-state').textContent = this.muted ? 'OFF' : 'ON';
+      },
+      playNoise(dur, type, f0, f1, peak, Q = 1.2) {
+        if (this.muted || !this.ctx) return;
+        const now = this.ctx.currentTime, src = this.ctx.createBufferSource();
+        src.buffer = this.noiseBuffer;
+        const flt = this.ctx.createBiquadFilter();
+        flt.type = type; flt.Q.value = Q; flt.frequency.setValueAtTime(f0, now);
+        if (f1 !== f0) flt.frequency.exponentialRampToValueAtTime(Math.max(40, f1), now + dur);
+        const g = this.ctx.createGain();
+        g.gain.setValueAtTime(0.001, now); g.gain.linearRampToValueAtTime(peak, now + 0.008);
+        g.gain.exponentialRampToValueAtTime(0.0001, now + dur);
+        src.connect(flt); flt.connect(g); g.connect(this.ctx.destination);
+        src.start(now, Math.random() * 0.8, dur); src.stop(now + dur);
+      },
+      playTone(type, f0, f1, dur, peak, delay = 0) {
+        if (this.muted || !this.ctx) return;
+        const now = this.ctx.currentTime + delay, osc = this.ctx.createOscillator();
+        osc.type = type; osc.frequency.setValueAtTime(f0, now);
+        if (f1 !== f0) osc.frequency.exponentialRampToValueAtTime(Math.max(30, f1), now + dur);
+        const g = this.ctx.createGain();
+        g.gain.setValueAtTime(0.001, now); g.gain.linearRampToValueAtTime(peak, now + 0.006);
+        g.gain.exponentialRampToValueAtTime(0.0001, now + dur);
+        osc.connect(g); g.connect(this.ctx.destination);
+        osc.start(now); osc.stop(now + dur);
+      },
+      playStep(id) {
+        const j = 0.9 + Math.random() * 0.22;
+        if (id === 11) this.playNoise(0.075, 'bandpass', 1550 * j, 1100, 0.06, 2);
+        else if ([3,4,5,6,7,13,18].includes(id)) { this.playNoise(0.055, 'bandpass', 780 * j, 520, 0.075, 2.5); this.playTone('triangle', 220 * j, 110, 0.045, 0.04); }
+        else if ([9,12,17].includes(id)) { this.playTone('triangle', 175 * j, 95, 0.065, 0.07); this.playNoise(0.05, 'lowpass', 480, 260, 0.04); }
+        else this.playNoise(0.07, 'lowpass', 320 * j, 160, 0.08);
+      },
+      playMineHit(t) {
+        const j = 0.92 + Math.random() * 0.16;
+        if (t === 'stone') { this.playTone('triangle', 540 * j, 240, 0.06, 0.09); this.playNoise(0.05, 'highpass', 1800, 1200, 0.05); }
+        else if (t === 'wood') { this.playTone('sine', 240 * j, 115, 0.08, 0.11); this.playNoise(0.06, 'bandpass', 650, 350, 0.06); }
+        else this.playNoise(0.085, 'lowpass', 420 * j, 180, 0.10);
+      },
+      playBreak(t) {
+        const j = 0.9 + Math.random() * 0.2;
+        if (t === 'stone') { this.playTone('sawtooth', 190 * j, 65, 0.14, 0.12); this.playNoise(0.16, 'bandpass', 1100, 380, 0.14, 1.4); }
+        else if (t === 'wood') { this.playTone('triangle', 210 * j, 80, 0.14, 0.13); this.playNoise(0.14, 'bandpass', 720, 290, 0.12, 1.6); }
+        else { this.playNoise(0.15, 'lowpass', 480 * j, 140, 0.15); this.playTone('sine', 130, 55, 0.12, 0.09); }
+      },
+      playPlace() { const j = 0.95 + Math.random() * 0.1; this.playTone('triangle', 165 * j, 290 * j, 0.075, 0.10); this.playNoise(0.05, 'lowpass', 500, 300, 0.06); },
+      playChestOpen(op) { this.playTone('triangle', op ? 140 : 210, op ? 220 : 130, 0.11, 0.09); },
+      playPickup() { const b = 560 + Math.random() * 90; this.playTone('sine', b, b * 1.25, 0.055, 0.09); this.playTone('sine', b * 1.35, b * 1.75, 0.07, 0.08, 0.045); },
+      playEat() { this.playNoise(0.08, 'bandpass', 900, 450, 0.10, 1.8); this.playNoise(0.08, 'bandpass', 850, 400, 0.10, 1.8); this.playTone('sine', 420, 680, 0.12, 0.08, 0.12); },
+      playChat() { this.playTone('sine', 740, 980, 0.06, 0.05); },
+      playSplash() { this.playNoise(0.28, 'bandpass', 950, 260, 0.16, 1.1); },
+      playCraft() { this.playTone('triangle', 440, 440, 0.07, 0.09); this.playTone('triangle', 660, 880, 0.11, 0.10, 0.06); },
+      playSleep() { this.playTone('sine', 330, 330, 0.25, 0.08); this.playTone('sine', 415, 415, 0.25, 0.08, 0.18); this.playTone('sine', 495, 554, 0.45, 0.09, 0.36); },
+      playBleat(df = 1) { if (0.07 * df < 0.005) return; const f = 260 + Math.random() * 45; this.playTone('sawtooth', f, f * 0.86, 0.24, 0.07 * df); },
+      playSlimeJump(df = 1) { if (0.075 * df < 0.005) return; this.playTone('sine', 130, 310, 0.14, 0.075 * df); },
+      playSwordSlash() { this.playNoise(0.09, 'bandpass', 1400, 420, 0.09, 1.5); },
+      playMobHit() { this.playTone('sawtooth', 180, 75, 0.12, 0.14); },
+      playPlayerHurt() { this.playTone('sawtooth', 145, 58, 0.22, 0.18); }
+    };
+
+    const RADIO_NUCLEO = 58.0, GRID_RES = 40, HEIGHT = 32, NIVEL_MAR = 17, ATLAS_COLS = 35;
+    const STORAGE_KEY = 'planeta_cubesphere_complete_v1', CHEST_CAPACITY = 12;
+    let craftingOpen = false, chestOpen = false, furnaceOpen = false, chatOpen = false;
+    let activeChestKey = null, activeFurnaceKey = null, currentCraftTab = 'tools';
+
+    const toastEl = document.getElementById('toast');
+    let toastTimer = null;
+    function mostrarAviso(t) {
+      toastEl.textContent = t; toastEl.style.opacity = '1';
+      clearTimeout(toastTimer); toastTimer = setTimeout(() => toastEl.style.opacity = '0', 2400);
+    }
+
+    const chatMessagesEl = document.getElementById('chat-messages');
+    const chatInputWrapEl = document.getElementById('chat-input-wrap');
+    const chatInputEl = document.getElementById('chat-input');
+
+    function agregarMensajeChat(autor, texto, sys = false) {
+      const div = document.createElement('div');
+      div.className = 'chat-line' + (sys ? ' sys' : '');
+      if (sys) div.textContent = texto;
+      else { const b = document.createElement('b'); b.textContent = autor + ': '; div.appendChild(b); div.appendChild(document.createTextNode(texto)); }
+      chatMessagesEl.appendChild(div);
+      while (chatMessagesEl.children.length > 7) chatMessagesEl.removeChild(chatMessagesEl.firstChild);
+      setTimeout(() => div.style.opacity = '0.45', 12000);
+    }
+
+    function abrirChat() {
+      if (craftingOpen || chestOpen || furnaceOpen || chatOpen) return;
+      chatOpen = true; resetMinado(); document.exitPointerLock();
+      chatInputWrapEl.style.display = 'block'; chatInputEl.value = '';
+      setTimeout(() => chatInputEl.focus(), 10);
+    }
+    function cerrarChat(enviar = false) {
+      if (!chatOpen) return;
+      const txt = chatInputEl.value.trim();
+      if (enviar && txt) { agregarMensajeChat(player.name, txt); Net.broadcast({ type: 'chat', name: player.name, text: txt }); }
+      chatOpen = false; chatInputEl.blur(); chatInputWrapEl.style.display = 'none'; document.body.requestPointerLock();
+    }
+    chatInputEl.addEventListener('keydown', e => {
+      e.stopPropagation();
+      if (e.code === 'Enter') { e.preventDefault(); cerrarChat(true); }
+      else if (e.code === 'Escape') { e.preventDefault(); cerrarChat(false); }
+    });
+
+    let atlasCanvas = null;
+    function crearTextureAtlas() {
+      const s = 16, c = document.createElement('canvas');
+      c.width = s * ATLAS_COLS; c.height = s; atlasCanvas = c;
+      const ctx = c.getContext('2d');
+      const base = (col, cols) => { for (let y = 0; y < s; y++) for (let x = 0; x < s; x++) { ctx.fillStyle = cols[Math.floor(Math.random() * cols.length)]; ctx.fillRect(col * s + x, y, 1, 1); } };
+      const veta = (col, cols) => { [[3,3],[4,3],[3,4],[10,4],[11,4],[11,5],[5,10],[6,10],[6,11],[12,12],[13,12]].forEach(([sx,sy]) => { ctx.fillStyle = cols[(sx + sy) % cols.length]; ctx.fillRect(col * s + sx, sy, 1, 1); }); };
+
+      base(0, ['#4ade80','#22c55e','#16a34a','#15803d']);
+      base(1, ['#854d0e','#713f12','#92400e','#78350f']);
+      for (let x = 0; x < s; x++) for (let y = 0; y < 3 + (x % 3 === 0 ? 1 : 0); y++) { ctx.fillStyle = y === 0 ? '#4ade80' : '#16a34a'; ctx.fillRect(s + x, y, 1, 1); }
+      base(2, ['#854d0e','#713f12','#92400e','#78350f']);
+      base(3, ['#1e293b','#0f172a','#334155','#020617']);
+      const st = ['#64748b','#475569','#52525b','#71717a'];
+      base(4, st); base(5, st); veta(5, ['#09090b','#18181b','#27272a']);
+      base(6, st); veta(6, ['#facc15','#eab308','#ca8a04']);
+      base(7, st); veta(7, ['#22d3ee','#38bdf8','#67e8f9']);
+      base(8, ['#0284c7','#0369a1','#0ea5e9','#38bdf8']);
+      for (let y = 0; y < s; y++) for (let x = 0; x < s; x++) { ctx.fillStyle = x % 4 === 0 ? '#451a03' : ((x + y) % 3 === 0 ? '#78350f' : '#5c2d0c'); ctx.fillRect(9 * s + x, y, 1, 1); }
+      base(10, ['#15803d','#166534','#22c55e','#14532d']);
+      base(11, ['#fde047','#fef08a','#eab308','#facc15']);
+      base(12, ['#d97706','#b45309','#c27803']); ctx.fillStyle = '#78350f'; for (let y = 0; y < s; y += 4) ctx.fillRect(12 * s, y, s, 1);
+      base(13, ['#94a3b8','#64748b','#cbd5e1']); ctx.fillStyle = '#334155'; for (let y = 0; y < s; y += 4) ctx.fillRect(13 * s, y, s, 1);
+      ctx.fillStyle = '#0f172a'; ctx.fillRect(14 * s, 0, s, s); ctx.fillStyle = '#92400e'; ctx.fillRect(14 * s + 7, 6, 2, 9); ctx.fillStyle = '#f97316'; ctx.fillRect(14 * s + 6, 3, 4, 3); ctx.fillStyle = '#fef08a'; ctx.fillRect(14 * s + 7, 2, 2, 3);
+
+      const tool = (col, tipo, hc, ec) => {
+        ctx.fillStyle = '#0f172a'; ctx.fillRect(col * s, 0, s, s);
+        ctx.fillStyle = '#92400e'; for (let i = 3; i <= 12; i++) ctx.fillRect(col * s + (15 - i), i, 2, 2);
+        ctx.fillStyle = hc;
+        if (tipo === 'pick') { ctx.fillRect(col * s + 4, 2, 8, 2); ctx.fillRect(col * s + 11, 3, 2, 7); ctx.fillStyle = ec; ctx.fillRect(col * s + 3, 2, 2, 2); ctx.fillRect(col * s + 11, 9, 2, 2); }
+        else if (tipo === 'shovel') { ctx.fillRect(col * s + 10, 2, 4, 4); ctx.fillStyle = ec; ctx.fillRect(col * s + 12, 2, 2, 3); }
+        else if (tipo === 'axe') { ctx.fillRect(col * s + 8, 2, 5, 5); ctx.fillRect(col * s + 7, 4, 3, 4); ctx.fillStyle = ec; ctx.fillRect(col * s + 7, 6, 2, 3); }
+        else if (tipo === 'sword') { ctx.fillStyle = '#78350f'; ctx.fillRect(col * s + 3, 9, 4, 2); ctx.fillRect(col * s + 5, 11, 2, 4); ctx.fillStyle = hc; for (let i = 2; i <= 9; i++) ctx.fillRect(col * s + (15 - i), i, 3, 3); ctx.fillStyle = ec; ctx.fillRect(col * s + 12, 2, 2, 2); }
+      };
+      tool(15,'pick','#b45309','#f59e0b'); tool(16,'pick','#64748b','#cbd5e1'); tool(17,'pick','#06b6d4','#67e8f9');
+      tool(18,'shovel','#b45309','#f59e0b'); tool(19,'shovel','#64748b','#cbd5e1'); tool(20,'shovel','#06b6d4','#67e8f9');
+      tool(21,'axe','#b45309','#f59e0b'); tool(22,'axe','#64748b','#cbd5e1'); tool(23,'axe','#06b6d4','#67e8f9');
+      base(24, ['#f8fafc','#e2e8f0','#f1f5f9','#cbd5e1']);
+      tool(25,'sword','#b45309','#f59e0b'); tool(26,'sword','#64748b','#cbd5e1'); tool(27,'sword','#06b6d4','#67e8f9');
+      ctx.fillStyle = '#0f172a'; ctx.fillRect(28 * s, 0, s, s); ctx.fillStyle = '#78350f'; ctx.fillRect(28 * s + 2, 10, 12, 3); ctx.fillStyle = '#dc2626'; ctx.fillRect(28 * s + 5, 7, 9, 3); ctx.fillStyle = '#f8fafc'; ctx.fillRect(28 * s + 2, 7, 3, 3);
+      ctx.fillStyle = '#92400e'; ctx.fillRect(29 * s + 1, 2, 14, 12); ctx.fillStyle = '#facc15'; ctx.fillRect(29 * s + 7, 5, 2, 3);
+      base(30, ['#475569','#334155','#64748b']); ctx.fillStyle = '#09090b'; ctx.fillRect(30 * s + 3, 3, 10, 4); ctx.fillRect(30 * s + 4, 9, 8, 5); ctx.fillStyle = '#f97316'; ctx.fillRect(30 * s + 5, 11, 6, 3);
+      ctx.fillStyle = '#0f172a'; ctx.fillRect(31 * s, 0, s, s); ctx.fillStyle = '#f43f5e'; ctx.fillRect(31 * s + 3, 5, 10, 6); ctx.fillStyle = '#fecdd3'; ctx.fillRect(31 * s + 5, 6, 3, 2);
+      ctx.fillStyle = '#0f172a'; ctx.fillRect(32 * s, 0, s, s); ctx.fillStyle = '#78350f'; ctx.fillRect(32 * s + 3, 5, 10, 6); ctx.fillStyle = '#b45309'; ctx.fillRect(32 * s + 5, 6, 4, 2);
+      ctx.fillStyle = '#0f172a'; ctx.fillRect(33 * s, 0, s, s); ctx.fillStyle = '#eab308'; ctx.fillRect(33 * s + 3, 6, 10, 5); ctx.fillStyle = '#fef08a'; ctx.fillRect(33 * s + 4, 6, 8, 2);
+      ctx.fillStyle = '#0f172a'; ctx.fillRect(34 * s, 0, s, s); ctx.fillStyle = '#06b6d4'; ctx.fillRect(34 * s + 5, 3, 6, 10); ctx.fillRect(34 * s + 3, 5, 10, 6); ctx.fillStyle = '#a5f3fc'; ctx.fillRect(34 * s + 6, 5, 3, 3);
+
+      const tex = new THREE.CanvasTexture(c);
+      tex.magFilter = THREE.NearestFilter; tex.minFilter = THREE.NearestFilter; tex.colorSpace = THREE.SRGBColorSpace;
+      return tex;
+    }
+    const atlasTex = crearTextureAtlas();
+
+    const BLOCK_STATS = {
+      1:{hardness:.7,toolType:'dirt'}, 2:{hardness:.65,toolType:'dirt'}, 4:{hardness:1.75,toolType:'stone'},
+      5:{hardness:2.1,toolType:'stone'}, 6:{hardness:2.5,toolType:'stone'}, 7:{hardness:3.2,toolType:'stone'},
+      9:{hardness:1.4,toolType:'wood'}, 10:{hardness:.25,toolType:'wood'}, 11:{hardness:.55,toolType:'dirt'},
+      12:{hardness:1.15,toolType:'wood'}, 13:{hardness:1.9,toolType:'stone'}, 14:{hardness:.12,toolType:'instant'},
+      15:{hardness:.45,toolType:'wood'}, 16:{hardness:.3,toolType:'instant'}, 17:{hardness:.95,toolType:'wood'},
+      18:{hardness:1.6,toolType:'stone'}
+    };
+
+    const ITEMS_INFO = {
+      1:{name:'Césped',atlasCol:0}, 2:{name:'Tierra',atlasCol:2}, 4:{name:'Piedra',atlasCol:4},
+      5:{name:'Carbón',atlasCol:5}, 6:{name:'Mena Oro',atlasCol:6}, 7:{name:'Mena Diam.',atlasCol:7},
+      9:{name:'Tronco',atlasCol:9}, 10:{name:'Hojas',atlasCol:10}, 11:{name:'Arena',atlasCol:11},
+      12:{name:'Tablones',atlasCol:12}, 13:{name:'Ladrillos',atlasCol:13}, 14:{name:'Antorcha',atlasCol:14},
+      15:{name:'Lana',atlasCol:24}, 16:{name:'Cama',atlasCol:28}, 17:{name:'Cofre',atlasCol:29}, 18:{name:'Horno',atlasCol:30},
+      20:{name:'Pico Mad.',atlasCol:15,isTool:true,toolType:'stone',tier:'wood',speedMult:2.4,damage:1},
+      21:{name:'Pico Piedra',atlasCol:16,isTool:true,toolType:'stone',tier:'stone',speedMult:4.5,damage:1},
+      22:{name:'Pico Diam.',atlasCol:17,isTool:true,toolType:'stone',tier:'diamond',speedMult:8.5,damage:2},
+      23:{name:'Pala Mad.',atlasCol:18,isTool:true,toolType:'dirt',tier:'wood',speedMult:2.4,damage:1},
+      24:{name:'Pala Piedra',atlasCol:19,isTool:true,toolType:'dirt',tier:'stone',speedMult:4.5,damage:1},
+      25:{name:'Pala Diam.',atlasCol:20,isTool:true,toolType:'dirt',tier:'diamond',speedMult:8.5,damage:1},
+      26:{name:'Hacha Mad.',atlasCol:21,isTool:true,toolType:'wood',tier:'wood',speedMult:2.4,damage:2},
+      27:{name:'Hacha Piedra',atlasCol:22,isTool:true,toolType:'wood',tier:'stone',speedMult:4.5,damage:2},
+      28:{name:'Hacha Diam.',atlasCol:23,isTool:true,toolType:'wood',tier:'diamond',speedMult:8.5,damage:3},
+      29:{name:'Espada Mad.',atlasCol:25,isTool:true,toolType:'sword',tier:'wood',speedMult:1.5,damage:2},
+      30:{name:'Espada Piedra',atlasCol:26,isTool:true,toolType:'sword',tier:'stone',speedMult:1.5,damage:3},
+      31:{name:'Espada Diam.',atlasCol:27,isTool:true,toolType:'sword',tier:'diamond',speedMult:1.5,damage:5},
+      32:{name:'Carne Cruda',atlasCol:31,isFood:true,heal:1},
+      33:{name:'Carne Asada',atlasCol:32,isFood:true,heal:4},
+      34:{name:'Lingote Oro',atlasCol:33},
+      35:{name:'Gema Diam.',atlasCol:34}
+    };
+
+    const SMELT_MAP = { 32: 33, 6: 34, 7: 35, 11: 13 };
+    const FUEL_POWER = { 5: 24.0, 9: 10.0, 12: 5.0 };
+
+    let hotbarSlots = [18, 33, 14, 17, 16, 2, 4, 9, 12];
+    let selectedSlotIdx = 0;
+    let inventory = { 1:0, 2:0, 4:0, 5:0, 6:0, 7:0, 9:0, 10:0, 11:0, 12:0, 13:0, 14:4, 15:0, 16:0, 17:1, 18:0, 32:0, 33:1, 34:0, 35:0 };
+
+    const RECIPES = [
+      { tab:'tools', name:'Espada de Madera (2 daño)',      outId:29, outCount:1, isTool:true, cost:[{id:12,count:2}] },
+      { tab:'tools', name:'Espada de Piedra (3 daño)',      outId:30, outCount:1, isTool:true, cost:[{id:12,count:1},{id:4,count:2}] },
+      { tab:'tools', name:'Espada de Diamante (5 daño)',    outId:31, outCount:1, isTool:true, cost:[{id:12,count:1},{id:35,count:2}] },
+      { tab:'tools', name:'Pico de Madera (2.4x roca)',     outId:20, outCount:1, isTool:true, cost:[{id:12,count:3}] },
+      { tab:'tools', name:'Pico de Piedra (4.5x roca)',     outId:21, outCount:1, isTool:true, cost:[{id:12,count:2},{id:4,count:3}] },
+      { tab:'tools', name:'Pico de Diamante (8.5x roca)',   outId:22, outCount:1, isTool:true, cost:[{id:12,count:2},{id:35,count:3}] },
+      { tab:'tools', name:'Pala de Madera (2.4x tierra)',   outId:23, outCount:1, isTool:true, cost:[{id:12,count:2}] },
+      { tab:'tools', name:'Pala de Piedra (4.5x tierra)',   outId:24, outCount:1, isTool:true, cost:[{id:12,count:2},{id:4,count:1}] },
+      { tab:'tools', name:'Pala de Diamante (8.5x tierra)', outId:25, outCount:1, isTool:true, cost:[{id:12,count:2},{id:35,count:1}] },
+      { tab:'tools', name:'Hacha de Madera (2.4x madera)',  outId:26, outCount:1, isTool:true, cost:[{id:12,count:3}] },
+      { tab:'tools', name:'Hacha de Piedra (4.5x madera)',  outId:27, outCount:1, isTool:true, cost:[{id:12,count:2},{id:4,count:3}] },
+      { tab:'tools', name:'Hacha de Diamante (8.5x madera)',outId:28, outCount:1, isTool:true, cost:[{id:12,count:2},{id:35,count:3}] },
+      { tab:'blocks', name:'Horno de Fundición (8 Piedras)', outId:18, outCount:1, isTool:false, cost:[{id:4,count:8}] },
+      { tab:'blocks', name:'Cofre Compartido (8 Tablones)',  outId:17, outCount:1, isTool:false, cost:[{id:12,count:8}] },
+      { tab:'blocks', name:'Cama de Descanso (salta noche)', outId:16, outCount:1, isTool:false, cost:[{id:15,count:2},{id:12,count:2}] },
+      { tab:'blocks', name:'Tablones de Madera (x4)',        outId:12, outCount:4, isTool:false, cost:[{id:9,count:1}] },
+      { tab:'blocks', name:'Antorchas de Cueva (x4)',        outId:14, outCount:4, isTool:false, cost:[{id:12,count:1},{id:5,count:1}] },
+      { tab:'blocks', name:'Ladrillos de Piedra (x2)',       outId:13, outCount:2, isTool:false, cost:[{id:4,count:2}] }
+    ];
+
+    const iconCache = {};
+    function obtenerIconoURL(col) {
+      if (iconCache[col]) return iconCache[col];
+      const c = document.createElement('canvas'); c.width = 16; c.height = 16;
+      c.getContext('2d').drawImage(atlasCanvas, col * 16, 0, 16, 16, 0, 0, 16, 16);
+      return (iconCache[col] = c.toDataURL());
+    }
+
+    const scene = new THREE.Scene();
+    const daySkyColor = new THREE.Color(0x38bdf8), sunsetSkyColor = new THREE.Color(0xf97316), nightSkyColor = new THREE.Color(0x060913);
+    scene.background = daySkyColor.clone(); scene.fog = new THREE.FogExp2(0x38bdf8, 0.0045);
+
+    const camera = new THREE.PerspectiveCamera(72, window.innerWidth / window.innerHeight, 0.05, 600);
+    scene.add(camera);
+    const handPivot = new THREE.Group(); handPivot.position.set(0.36, -0.32, -0.52); camera.add(handPivot);
+    const handItemGroup = new THREE.Group(); handPivot.add(handItemGroup);
+    const handLight = new THREE.PointLight(0xffffff, 0.45, 2.5); handLight.position.set(-0.2, 0.35, 0.25); camera.add(handLight);
+
+    const TIER_COLORS = { wood:{main:0xb45309,edge:0xf59e0b}, stone:{main:0x64748b,edge:0xcbd5e1}, diamond:{main:0x06b6d4,edge:0x67e8f9} };
+
+    function construirBloqueMano(tipoId) {
+      const geo = new THREE.BoxGeometry(0.24, 0.24, 0.24), step = 1.0 / ATLAS_COLS, pad = 0.002, uv = geo.attributes.uv;
+      for (let f = 0; f < 6; f++) {
+        let col = ITEMS_INFO[tipoId].atlasCol;
+        if (tipoId === 1) col = f === 2 ? 0 : (f === 3 ? 2 : 1);
+        const u0 = col * step + pad, u1 = (col + 1) * step - pad;
+        for (let v = 0; v < 4; v++) { const i = f * 4 + v; uv.setXY(i, uv.getX(i) > 0.5 ? u1 : u0, uv.getY(i) > 0.5 ? 1 - pad : pad); }
+      }
+      const m = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ map: atlasTex }));
+      m.rotation.set(0.18, -0.68, 0.08); return m;
+    }
+
+    function construirHerramientaMano(info) {
+      const g = new THREE.Group(), c = TIER_COLORS[info.tier] || TIER_COLORS.wood;
+      const hMat = new THREE.MeshLambertMaterial({ color: 0x78350f }), mMat = new THREE.MeshLambertMaterial({ color: c.main }), eMat = new THREE.MeshLambertMaterial({ color: c.edge });
+      if (info.toolType === 'sword') {
+        const grip = new THREE.Mesh(new THREE.BoxGeometry(0.032, 0.11, 0.032), hMat); grip.position.y = -0.09;
+        const guard = new THREE.Mesh(new THREE.BoxGeometry(0.048, 0.028, 0.14), hMat); guard.position.y = -0.03;
+        const blade = new THREE.Mesh(new THREE.BoxGeometry(0.022, 0.30, 0.056), mMat); blade.position.y = 0.13;
+        const tip = new THREE.Mesh(new THREE.BoxGeometry(0.020, 0.05, 0.036), eMat); tip.position.y = 0.30;
+        g.add(grip, guard, blade, tip); g.rotation.set(0.28, -0.18, -0.10); return g;
+      }
+      const handle = new THREE.Mesh(new THREE.BoxGeometry(0.036, 0.34, 0.036), hMat); handle.position.y = -0.02; g.add(handle);
+      if (info.toolType === 'stone') {
+        const ctr = new THREE.Mesh(new THREE.BoxGeometry(0.045, 0.048, 0.14), mMat); ctr.position.y = 0.13;
+        const t1 = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.04, 0.09), eMat); t1.position.set(0, 0.105, -0.105); t1.rotation.x = 0.42;
+        const t2 = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.04, 0.09), eMat); t2.position.set(0, 0.105, 0.105); t2.rotation.x = -0.42;
+        g.add(ctr, t1, t2);
+      } else if (info.toolType === 'dirt') {
+        const bl = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.13, 0.11), mMat); bl.position.y = 0.16;
+        const tp = new THREE.Mesh(new THREE.BoxGeometry(0.028, 0.045, 0.08), eMat); tp.position.y = 0.23;
+        g.add(bl, tp);
+      } else {
+        const pl = new THREE.Mesh(new THREE.BoxGeometry(0.045, 0.065, 0.07), mMat); pl.position.set(0, 0.12, 0.01);
+        const bt = new THREE.Mesh(new THREE.BoxGeometry(0.032, 0.12, 0.08), eMat); bt.position.set(0, 0.11, -0.055);
+        g.add(pl, bt);
+      }
+      g.rotation.set(0.35, -0.22, -0.15); return g;
+    }
+
+    function crearMeshItemEquipado(id) {
+      const info = ITEMS_INFO[id]; if (!info) return null;
+      if (info.isTool) return construirHerramientaMano(info);
+      if (id === 14) {
+        const g = new THREE.Group(), st = new THREE.Mesh(new THREE.BoxGeometry(0.045, 0.28, 0.045), new THREE.MeshLambertMaterial({ color: 0x92400e }));
+        const fl = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.06, 0.06), new THREE.MeshBasicMaterial({ color: 0xfef08a })); fl.position.y = 0.16;
+        st.add(fl); g.add(st); g.rotation.set(0.28, -0.25, -0.12); return g;
+      }
+      if (id === 16) {
+        const g = new THREE.Group(), b = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.05, 0.28), new THREE.MeshLambertMaterial({ color: 0x78350f }));
+        const r = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.06, 0.20), new THREE.MeshLambertMaterial({ color: 0xdc2626 })); r.position.set(0, 0.055, 0.04);
+        g.add(b, r); g.rotation.set(0.25, -0.55, 0.08); return g;
+      }
+      if (id === 32 || id === 33) {
+        const m = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.07, 0.12), new THREE.MeshLambertMaterial({ color: id === 33 ? 0x78350f : 0xf43f5e }));
+        m.rotation.set(0.2, -0.5, 0.1); return m;
+      }
+      return construirBloqueMano(id);
+    }
+
+    function obtenerIdEquipadoActivo() {
+      const id = hotbarSlots[selectedSlotIdx];
+      return (inventory[id] || 0) > 0 ? id : 0;
+    }
+
+    function reconstruirModeloMano() {
+      while (handItemGroup.children.length > 0) handItemGroup.remove(handItemGroup.children[0]);
+      const eq = obtenerIdEquipadoActivo();
+      if (!eq) {
+        const arm = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.11, 0.36), new THREE.MeshLambertMaterial({ color: 0xd99b66 }));
+        arm.position.set(0.02, -0.04, 0.06); arm.rotation.set(-0.22, -0.35, 0.12); handItemGroup.add(arm);
+      } else handItemGroup.add(crearMeshItemEquipado(eq));
+    }
+
+    const healthBarEl = document.getElementById('health-bar');
+    function actualizarUIHearts(hp, maxHp) {
+      healthBarEl.innerHTML = '';
+      for (let i = 0; i < maxHp; i++) {
+        const s = document.createElement('span'); s.className = 'heart' + (i < hp ? '' : ' empty'); s.textContent = '♥';
+        healthBarEl.appendChild(s);
+      }
+    }
+
+    const hotbarEl = document.getElementById('hotbar');
+    function actualizarUIInventario() {
+      hotbarEl.innerHTML = '';
+      hotbarSlots.forEach((id, idx) => {
+        const info = ITEMS_INFO[id], cnt = inventory[id] || 0;
+        const div = document.createElement('div');
+        div.className = 'slot' + (idx === selectedSlotIdx ? ' active' : '');
+        div.innerHTML = `<span class="slot-key">${idx + 1}</span><img class="slot-icon" src="${obtenerIconoURL(info.atlasCol)}" /><span class="slot-count">${info.isTool ? (cnt > 0 ? '★' : '0') : cnt}</span><span class="slot-name">${info.name}</span>`;
+        hotbarEl.appendChild(div);
+      });
+      const actId = hotbarSlots[selectedSlotIdx], act = ITEMS_INFO[actId], has = (inventory[actId] || 0) > 0;
+      document.getElementById('tool-info').textContent = (act && has)
+        ? (act.isTool ? (act.toolType === 'sword' ? `${act.name} (${act.damage} daño)` : `${act.name} (${act.speedMult}x)`) : (act.isFood ? `${act.name} (+${act.heal}♥)` : act.name))
+        : 'Mano';
+      reconstruirModeloMano();
+      if (craftingOpen) renderizarMenuCrafteo();
+      if (chestOpen) renderizarModalCofre();
+      if (furnaceOpen) renderizarModalHorno();
+    }
+
+    function seleccionarCasilla(idx) {
+      selectedSlotIdx = ((idx % hotbarSlots.length) + hotbarSlots.length) % hotbarSlots.length;
+      resetMinado(); actualizarUIInventario();
+    }
+
+    const renderer = new THREE.WebGLRenderer({ antialias: true });
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    document.body.appendChild(renderer.domElement);
+
+    const ambientLight = new THREE.AmbientLight(0xffffff, 0.52); scene.add(ambientLight);
+    const sunLight = new THREE.DirectionalLight(0xfffbeb, 1.35); scene.add(sunLight);
+    const sunMesh = new THREE.Mesh(new THREE.SphereGeometry(14, 16, 16), new THREE.MeshBasicMaterial({ color: 0xfef08a })); scene.add(sunMesh);
+    let sunAngle = 0.65;
+    const torchLight = new THREE.PointLight(0xffedd5, 2.1, 16, 1.4); scene.add(torchLight);
+    let torchOn = true;
+
+    const starGeo = new THREE.BufferGeometry(), starVerts = [];
+    for (let i = 0; i < 1400; i++) { const v = new THREE.Vector3(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5).normalize().multiplyScalar(320); starVerts.push(v.x, v.y, v.z); }
+    starGeo.setAttribute('position', new THREE.Float32BufferAttribute(starVerts, 3));
+    const starMat = new THREE.PointsMaterial({ color: 0xffffff, size: 1.0, transparent: true, opacity: 0 });
+    scene.add(new THREE.Points(starGeo, starMat));
+
+    const CARAS_BASES = [
+      [new THREE.Vector3(0,1,0),new THREE.Vector3(1,0,0),new THREE.Vector3(0,0,1)],
+      [new THREE.Vector3(0,-1,0),new THREE.Vector3(1,0,0),new THREE.Vector3(0,0,-1)],
+      [new THREE.Vector3(1,0,0),new THREE.Vector3(0,0,-1),new THREE.Vector3(0,-1,0)],
+      [new THREE.Vector3(-1,0,0),new THREE.Vector3(0,0,1),new THREE.Vector3(0,-1,0)],
+      [new THREE.Vector3(0,0,1),new THREE.Vector3(1,0,0),new THREE.Vector3(0,-1,0)],
+      [new THREE.Vector3(0,0,-1),new THREE.Vector3(-1,0,0),new THREE.Vector3(0,-1,0)]
+    ];
+    for (let i = 0; i < 6; i++) {
+      const [n, eu, ev] = CARAS_BASES[i];
+      if (new THREE.Vector3().crossVectors(ev, eu).dot(n) < 0) CARAS_BASES[i][1] = eu.clone().negate();
+    }
+
+    function proyectarAEsfera(cara, gx, gy, gz) {
+      const u = (gx / GRID_RES) * 2 - 1, v = (gz / GRID_RES) * 2 - 1, [n, eu, ev] = CARAS_BASES[cara];
+      const px = n.x + eu.x * u + ev.x * v, py = n.y + eu.y * u + ev.y * v, pz = n.z + eu.z * u + ev.z * v;
+      const x2 = px * px, y2 = py * py, z2 = pz * pz;
+      const sx = px * Math.sqrt(Math.max(0, 1 - y2 / 2 - z2 / 2 + (y2 * z2) / 3));
+      const sy = py * Math.sqrt(Math.max(0, 1 - z2 / 2 - x2 / 2 + (z2 * x2) / 3));
+      const sz = pz * Math.sqrt(Math.max(0, 1 - x2 / 2 - y2 / 2 + (x2 * y2) / 3));
+      return new THREE.Vector3(sx, sy, sz).normalize().multiplyScalar(RADIO_NUCLEO + gy);
+    }
+
+    function puntoACoordLogica(p) {
+      const gy = Math.floor(p.length() - RADIO_NUCLEO), dir = p.clone().normalize();
+      const ax = Math.abs(dir.x), ay = Math.abs(dir.y), az = Math.abs(dir.z);
+      const cara = (ay >= ax && ay >= az) ? (dir.y > 0 ? 0 : 1) : ((ax >= ay && ax >= az) ? (dir.x > 0 ? 2 : 3) : (dir.z > 0 ? 4 : 5));
+      const [n, eu, ev] = CARAS_BASES[cara], plano = dir.clone().divideScalar(dir.dot(n));
+      let u = THREE.MathUtils.clamp(plano.dot(eu), -1, 1), v = THREE.MathUtils.clamp(plano.dot(ev), -1, 1);
+      for (let it = 0; it < 3; it++) {
+        const px = n.x + eu.x * u + ev.x * v, py = n.y + eu.y * u + ev.y * v, pz = n.z + eu.z * u + ev.z * v;
+        const x2 = px * px, y2 = py * py, z2 = pz * pz;
+        const est = new THREE.Vector3(
+          px * Math.sqrt(Math.max(0, 1 - y2 / 2 - z2 / 2 + (y2 * z2) / 3)),
+          py * Math.sqrt(Math.max(0, 1 - z2 / 2 - x2 / 2 + (z2 * x2) / 3)),
+          pz * Math.sqrt(Math.max(0, 1 - x2 / 2 - y2 / 2 + (x2 * y2) / 3))
+        ).normalize();
+        u = THREE.MathUtils.clamp(u + (dir.dot(eu) - est.dot(eu)) * 1.15, -0.99999, 0.99999);
+        v = THREE.MathUtils.clamp(v + (dir.dot(ev) - est.dot(ev)) * 1.15, -0.99999, 0.99999);
+      }
+      return { cara, gx: THREE.MathUtils.clamp(Math.floor(((u + 1) * 0.5) * GRID_RES), 0, GRID_RES - 1), gy, gz: THREE.MathUtils.clamp(Math.floor(((v + 1) * 0.5) * GRID_RES), 0, GRID_RES - 1) };
+    }
+
+    const torchGroup = new THREE.Group(); scene.add(torchGroup);
+    const torchStickGeo = new THREE.BoxGeometry(0.11, 0.56, 0.11), torchStickMat = new THREE.MeshLambertMaterial({ color: 0x92400e });
+    const torchFlameGeo = new THREE.BoxGeometry(0.14, 0.14, 0.14), torchFlameMat = new THREE.MeshBasicMaterial({ color: 0xfef08a });
+    const activeTorchLights = [];
+
+    const bedsGroup = new THREE.Group(); scene.add(bedsGroup);
+    const bedWoodMat = new THREE.MeshLambertMaterial({ color: 0x78350f }), bedRedMat = new THREE.MeshLambertMaterial({ color: 0xdc2626 }), bedPillowMat = new THREE.MeshLambertMaterial({ color: 0xf8fafc });
+
+    const chestsGroup = new THREE.Group(); scene.add(chestsGroup);
+    const chestWoodMat = new THREE.MeshLambertMaterial({ color: 0x92400e }), chestTrimMat = new THREE.MeshLambertMaterial({ color: 0x451a03 }), chestLockMat = new THREE.MeshLambertMaterial({ color: 0xfacc15 });
+    let chestData = {};
+
+    const furnacesGroup = new THREE.Group(); scene.add(furnacesGroup);
+    const furnaceStoneMat = new THREE.MeshLambertMaterial({ color: 0x475569 });
+    let furnaceData = {};
+    const activeFurnaceMeshes = new Map();
+
+    function reconstruirHornos() {
+      while (furnacesGroup.children.length > 0) furnacesGroup.remove(furnacesGroup.children[0]);
+      activeFurnaceMeshes.clear();
+      for (let c = 0; c < 6; c++) for (let x = 0; x < GRID_RES; x++) for (let y = 1; y < HEIGHT; y++) for (let z = 0; z < GRID_RES; z++) {
+        if (world[c][x][y][z] !== 18) continue;
+        const key = `${c},${x},${y},${z}`;
+        if (!furnaceData[key]) furnaceData[key] = { inItem: null, fuelItem: null, outItem: null, burnLeft: 0, progress: 0 };
+        const suelo = proyectarAEsfera(c, x + 0.5, y, z + 0.5), up = suelo.clone().normalize(), h = new THREE.Group();
+        const box = new THREE.Mesh(new THREE.BoxGeometry(0.92, 0.92, 0.92), furnaceStoneMat); box.position.y = 0.46;
+        const fireMat = new THREE.MeshBasicMaterial({ color: furnaceData[key].burnLeft > 0 ? 0xf97316 : 0x09090b });
+        const mouth = new THREE.Mesh(new THREE.BoxGeometry(0.54, 0.34, 0.04), fireMat); mouth.position.set(0, 0.30, 0.46);
+        const fireLight = new THREE.PointLight(0xf97316, furnaceData[key].burnLeft > 0 ? 2.2 : 0, 10, 1.4); fireLight.position.set(0, 0.45, 0.65);
+        const hb = new THREE.Mesh(new THREE.BoxGeometry(1.0, 1.0, 1.0), new THREE.MeshBasicMaterial({ visible: false })); hb.position.y = 0.5;
+        h.add(box, mouth, fireLight, hb);
+        h.position.copy(suelo); h.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), up);
+        h.userData.furnaceCoord = { cara: c, gx: x, gy: y, gz: z, key };
+        furnacesGroup.add(h);
+        activeFurnaceMeshes.set(key, { fireMat, fireLight });
+      }
+    }
+
+    function actualizarHornos(dt) {
+      let uiNeedsRefresh = false;
+      Object.keys(furnaceData).forEach(key => {
+        const f = furnaceData[key];
+        if (!f) return;
+        const visual = activeFurnaceMeshes.get(key);
+        const canSmelt = f.inItem && SMELT_MAP[f.inItem.id] && (!f.outItem || (f.outItem.id === SMELT_MAP[f.inItem.id]));
+
+        if (f.burnLeft > 0) f.burnLeft = Math.max(0, f.burnLeft - dt);
+        if (f.burnLeft <= 0 && canSmelt && f.fuelItem && FUEL_POWER[f.fuelItem.id]) {
+          f.burnLeft = FUEL_POWER[f.fuelItem.id];
+          f.fuelItem.count -= 1;
+          if (f.fuelItem.count <= 0) f.fuelItem = null;
+          uiNeedsRefresh = true;
+          if (Net.role !== 'client') Net.enviarEstadoHorno(key);
+        }
+
+        if (f.burnLeft > 0 && canSmelt) {
+          f.progress += dt / 3.5;
+          if (f.progress >= 1.0) {
+            f.progress = 0;
+            const outId = SMELT_MAP[f.inItem.id];
+            if (!f.outItem) f.outItem = { id: outId, count: 1 };
+            else f.outItem.count += 1;
+            f.inItem.count -= 1;
+            if (f.inItem.count <= 0) f.inItem = null;
+            if (Net.role !== 'client') { Net.enviarEstadoHorno(key); guardarEnLocalStorage(true); }
+          }
+          uiNeedsRefresh = true;
+        } else if (!canSmelt) {
+          f.progress = 0;
+        }
+
+        if (visual) {
+          const lit = f.burnLeft > 0;
+          visual.fireMat.color.setHex(lit ? 0xf97316 : 0x09090b);
+          visual.fireLight.intensity = lit ? (2.0 + Math.sin(performance.now() * 0.015) * 0.3) : 0;
+        }
+      });
+
+      if (furnaceOpen && activeFurnaceKey && uiNeedsRefresh) {
+        const f = furnaceData[activeFurnaceKey];
+        if (f) {
+          document.getElementById('f-progress-fill').style.width = `${Math.min(100, f.progress * 100)}%`;
+          document.getElementById('f-burn-txt').textContent = f.burnLeft > 0 ? `${Math.ceil(f.burnLeft)}s` : 'Apagado';
+          renderizarModalHorno();
+        }
+      }
+    }
+
+    function reconstruirCofres() {
+      while (chestsGroup.children.length > 0) chestsGroup.remove(chestsGroup.children[0]);
+      for (let c = 0; c < 6; c++) for (let x = 0; x < GRID_RES; x++) for (let y = 1; y < HEIGHT; y++) for (let z = 0; z < GRID_RES; z++) {
+        if (world[c][x][y][z] !== 17) continue;
+        const key = `${c},${x},${y},${z}`; if (!chestData[key]) chestData[key] = [];
+        const suelo = proyectarAEsfera(c, x + 0.5, y, z + 0.5), up = suelo.clone().normalize(), h = new THREE.Group();
+        const body = new THREE.Mesh(new THREE.BoxGeometry(0.84, 0.56, 0.84), chestWoodMat); body.position.y = 0.28;
+        const lid = new THREE.Mesh(new THREE.BoxGeometry(0.86, 0.24, 0.86), chestWoodMat); lid.position.y = 0.68;
+        const rim = new THREE.Mesh(new THREE.BoxGeometry(0.87, 0.04, 0.87), chestTrimMat); rim.position.y = 0.56;
+        const lock = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.16, 0.06), chestLockMat); lock.position.set(0, 0.54, 0.44);
+        const hb = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.90, 0.95), new THREE.MeshBasicMaterial({ visible: false })); hb.position.y = 0.45;
+        h.add(body, lid, rim, lock, hb); h.position.copy(suelo); h.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), up);
+        h.userData.chestCoord = { cara: c, gx: x, gy: y, gz: z, key }; chestsGroup.add(h);
+      }
+    }
+
+    function reconstruirCamas() {
+      while (bedsGroup.children.length > 0) bedsGroup.remove(bedsGroup.children[0]);
+      for (let c = 0; c < 6; c++) for (let x = 0; x < GRID_RES; x++) for (let y = 1; y < HEIGHT; y++) for (let z = 0; z < GRID_RES; z++) {
+        if (world[c][x][y][z] !== 16) continue;
+        const suelo = proyectarAEsfera(c, x + 0.5, y, z + 0.5), up = suelo.clone().normalize(), h = new THREE.Group();
+        const fr = new THREE.Mesh(new THREE.BoxGeometry(0.86, 0.24, 1.35), bedWoodMat); fr.position.y = 0.12;
+        const bl = new THREE.Mesh(new THREE.BoxGeometry(0.84, 0.24, 0.96), bedRedMat); bl.position.set(0, 0.34, 0.18);
+        const pl = new THREE.Mesh(new THREE.BoxGeometry(0.84, 0.26, 0.36), bedPillowMat); pl.position.set(0, 0.35, -0.48);
+        const hb = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.65, 1.45), new THREE.MeshBasicMaterial({ visible: false })); hb.position.y = 0.32;
+        h.add(fr, bl, pl, hb); h.position.copy(suelo); h.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), up);
+        h.userData.bedCoord = { cara: c, gx: x, gy: y, gz: z }; bedsGroup.add(h);
+      }
+    }
+
+    const crackHighlightMat = new THREE.MeshBasicMaterial({ color: 0xffffff, wireframe: true, transparent: true, opacity: 0 });
+    const crackHighlightMesh = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), crackHighlightMat);
+    crackHighlightMesh.visible = false; scene.add(crackHighlightMesh);
+
+    function actualizarHighlightBloque(c, gx, gy, gz, prog) {
+      const centro = proyectarAEsfera(c, gx - 0.01, gy - 0.01, gz - 0.01).add(proyectarAEsfera(c, gx + 1.01, gy + 1.01, gz + 1.01)).multiplyScalar(0.5);
+      crackHighlightMesh.position.copy(centro);
+      crackHighlightMesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), centro.clone().normalize());
+      crackHighlightMat.opacity = 0.2 + prog * 0.8; crackHighlightMat.color.setHSL(0.55 - prog * 0.45, 1.0, 0.6);
+      crackHighlightMesh.visible = true;
+    }
+
+    function reconstruirAntorchas() {
+      while (torchGroup.children.length > 0) torchGroup.remove(torchGroup.children[0]);
+      activeTorchLights.length = 0;
+      for (let c = 0; c < 6; c++) for (let x = 0; x < GRID_RES; x++) for (let y = 1; y < HEIGHT; y++) for (let z = 0; z < GRID_RES; z++) {
+        if (world[c][x][y][z] !== 14) continue;
+        const centro = proyectarAEsfera(c, x + 0.5, y + 0.5, z + 0.5), up = centro.clone().normalize(), holder = new THREE.Group();
+        let wallPush = null;
+        const abajo = obtenerBloqueGlobal(c, x, y - 1, z);
+        if ([0,8,14,16,17,18].includes(abajo)) {
+          for (const v of [{dx:1,dz:0},{dx:-1,dz:0},{dx:0,dz:1},{dx:0,dz:-1}]) {
+            if (![0,8,14,16,17,18].includes(obtenerBloqueGlobal(c, x + v.dx, y, z + v.dz))) {
+              wallPush = centro.clone().sub(proyectarAEsfera(c, x + 0.5 + v.dx, y + 0.5, z + 0.5 + v.dz)).normalize(); break;
+            }
+          }
+        }
+        const stick = new THREE.Mesh(torchStickGeo, torchStickMat), flame = new THREE.Mesh(torchFlameGeo, torchFlameMat);
+        flame.position.y = 0.32; stick.add(flame);
+        const light = new THREE.PointLight(0xffb703, 2.4, 14, 1.3); light.position.y = 0.42; stick.add(light);
+        activeTorchLights.push({ light, phase: Math.random() * 10 });
+        holder.position.copy(centro); holder.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), up);
+        if (wallPush) {
+          holder.position.addScaledVector(wallPush, -0.34);
+          const lp = wallPush.clone().applyQuaternion(holder.quaternion.clone().invert());
+          stick.quaternion.setFromAxisAngle(new THREE.Vector3(0, 1, 0).cross(lp).normalize(), 0.46);
+        } else holder.position.addScaledVector(up, -0.22);
+        holder.add(stick); torchGroup.add(holder);
+      }
+    }
+
+    const droppedItems = [], itemGeo = new THREE.BoxGeometry(0.28, 0.28, 0.28), itemMeshesCache = {};
+    function crearMaterialItem(col) {
+      const step = 1.0 / ATLAS_COLS, pad = 0.002, u0 = col * step + pad, u1 = (col + 1) * step - pad;
+      const geo = itemGeo.clone(), uv = geo.attributes.uv;
+      for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) > 0.5 ? u1 : u0, uv.getY(i) > 0.5 ? 1 - pad : pad);
+      return { geo, mat: new THREE.MeshLambertMaterial({ map: atlasTex }) };
+    }
+    function soltarItemEnMundo(pos3D, tipo) {
+      let dropId = tipo === 1 ? 2 : tipo;
+      if (tipo === 10) { if (Math.random() > 0.30) return; dropId = 9; }
+      const info = ITEMS_INFO[dropId]; if (!info) return;
+      if (!itemMeshesCache[dropId]) itemMeshesCache[dropId] = crearMaterialItem(info.atlasCol);
+      const { geo, mat } = itemMeshesCache[dropId], mesh = new THREE.Mesh(geo, mat), up = pos3D.clone().normalize();
+      const tan = new THREE.Vector3(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5).cross(up).normalize().multiplyScalar(1.4);
+      mesh.position.copy(pos3D); scene.add(mesh);
+      droppedItems.push({ mesh, id: dropId, pos: pos3D.clone(), velRadial: 2.8, velTangencial: tan, phase: Math.random() * 6.28, age: 0 });
+    }
+
+    function ruidoCueva3D(p) {
+      const f1 = 0.14, f2 = 0.27;
+      return Math.sin(p.x * f1) * Math.cos(p.y * f1) + Math.sin(p.y * f1) * Math.cos(p.z * f1) + Math.sin(p.z * f1) * Math.cos(p.x * f1) + Math.cos(p.x * f2 + 1.3) * Math.sin(p.z * f2 - 0.7) * 0.55;
+    }
+    function ruidoMineral3D(p, f, o) { return Math.sin(p.x * f + o) * Math.cos(p.y * f - o) * Math.sin(p.z * f + o * 0.5); }
+    function alturaTerrenoEnDir(d) { return Math.floor(NIVEL_MAR + 0.8 + Math.sin(d.x * 4.5) * Math.cos(d.z * 4.5) * 4.2 + Math.sin(d.y * 6.5 + d.x * 3.0) * 2.4); }
+    function hashCoord(c, x, z) { const n = Math.sin(c * 127.1 + x * 311.7 + z * 74.7) * 43758.5453; return n - Math.floor(n); }
+
+    let world = [], modificaciones = {};
+    function generarMundoBase() {
+      world = Array.from({ length: 6 }, (_, c) => Array.from({ length: GRID_RES }, (_, x) => Array.from({ length: HEIGHT }, (_, y) => Array.from({ length: GRID_RES }, (_, z) => {
+        if (y === 0) return 3;
+        const p = proyectarAEsfera(c, x + 0.5, y + 0.5, z + 0.5), h = alturaTerrenoEnDir(p.clone().normalize());
+        if (y > h) return y <= NIVEL_MAR ? 8 : 0;
+        if (ruidoCueva3D(p) > (y >= h - 1 ? 1.55 : 1.20) && !(h <= NIVEL_MAR && y >= h - 2)) return 0;
+        if (y === h) return y <= NIVEL_MAR + 1 ? 11 : 1;
+        if (y >= h - 3) return 2;
+        if (y <= 5 && ruidoMineral3D(p, 0.65, 4.2) > 0.42) return 7;
+        if (y <= 10 && ruidoMineral3D(p, 0.55, 1.7) > 0.38) return 6;
+        if (y <= 15 && ruidoMineral3D(p, 0.48, 8.1) > 0.32) return 5;
+        return 4;
+      }))));
+      for (let c = 0; c < 6; c++) for (let x = 2; x < GRID_RES - 2; x += 2) for (let z = 2; z < GRID_RES - 2; z += 2) {
+        if (hashCoord(c, x, z) > 0.16) continue;
+        let yS = -1; for (let y = HEIGHT - 7; y > NIVEL_MAR + 1; y--) if (world[c][x][y][z] === 1 && world[c][x][y + 1][z] === 0) { yS = y; break; }
+        if (yS === -1) continue;
+        const alt = 3 + Math.floor(hashCoord(c + 9, x, z) * 2);
+        for (let ty = 1; ty <= alt; ty++) if (yS + ty < HEIGHT) world[c][x][yS + ty][z] = 9;
+        for (let dy = 0; dy <= 2; dy++) {
+          const r = dy === 2 ? 1 : 2, ya = yS + alt + dy; if (ya >= HEIGHT) continue;
+          for (let dx = -r; dx <= r; dx++) for (let dz = -r; dz <= r; dz++) {
+            if (Math.abs(dx) === r && Math.abs(dz) === r && dy > 0) continue;
+            if (world[c][x + dx][ya][z + dz] === 0) world[c][x + dx][ya][z + dz] = 10;
+          }
+        }
+      }
+    }
+
+    function aplicarModificacionesAlMundo() {
+      for (const k of Object.keys(modificaciones)) {
+        const [c, x, y, z] = k.split(',').map(Number);
+        if (world[c]?.[x]?.[y] !== undefined) world[c][x][y][z] = modificaciones[k];
+      }
+    }
+
+    const opaqueMaterial = new THREE.MeshLambertMaterial({ map: atlasTex, vertexColors: true });
+    const waterMaterial = new THREE.MeshLambertMaterial({ map: atlasTex, vertexColors: true, transparent: true, opacity: 0.72, depthWrite: false, side: THREE.DoubleSide });
+    const opaqueMeshes = new Array(6).fill(null), waterMeshes = new Array(6).fill(null);
+
+    function obtenerUVCelda(t, d) { return t === 1 ? (d === 'TOP' ? 0 : (d === 'BOTTOM' ? 2 : 1)) : (t === 15 ? 24 : t); }
+    function obtenerBloqueGlobal(c, x, y, z) {
+      if (y < 0) return 3; if (y >= HEIGHT) return 0;
+      if (x >= 0 && x < GRID_RES && z >= 0 && z < GRID_RES) return world[c][x][y][z];
+      const v = puntoACoordLogica(proyectarAEsfera(c, x + 0.5, y + 0.5, z + 0.5));
+      return world[v.cara][v.gx][y][v.gz];
+    }
+
+    function reconstruirCara(cara) {
+      if (opaqueMeshes[cara]) { scene.remove(opaqueMeshes[cara]); opaqueMeshes[cara].geometry.dispose(); }
+      if (waterMeshes[cara]) { scene.remove(waterMeshes[cara]); waterMeshes[cara].geometry.dispose(); }
+      const opPos = [], opUv = [], opCol = [], opIdx = [], waPos = [], waUv = [], waCol = [], waIdx = [];
+      let opV = 0, waV = 0;
+      const data = world[cara], step = 1.0 / ATLAS_COLS, pad = 0.0012;
+      const pushQ = (isW, p0, p1, p2, p3, cel, br, fc) => {
+        const pA = isW ? waPos : opPos, uA = isW ? waUv : opUv, cA = isW ? waCol : opCol, iA = isW ? waIdx : opIdx, vB = isW ? waV : opV;
+        pA.push(p0.x,p0.y,p0.z,p1.x,p1.y,p1.z,p2.x,p2.y,p2.z,p3.x,p3.y,p3.z);
+        const u0 = cel * step + pad, u1 = (cel + 1) * step - pad; uA.push(u0, 1 - pad, u1, 1 - pad, u1, pad, u0, pad);
+        const lum = br * fc; for (let k = 0; k < 4; k++) cA.push(lum, lum, lum);
+        iA.push(vB, vB + 1, vB + 2, vB, vB + 2, vB + 3);
+        if (isW) waV += 4; else opV += 4;
+      };
+      for (let x = 0; x < GRID_RES; x++) for (let y = 0; y < HEIGHT; y++) {
+        const br = 0.16 + 0.84 * Math.pow(THREE.MathUtils.clamp(y / NIVEL_MAR, 0, 1), 1.35);
+        for (let z = 0; z < GRID_RES; z++) {
+          const t = data[x][y][z]; if ([0,14,16,17,18].includes(t)) continue;
+          const isW = t === 8, yT = (isW && obtenerBloqueGlobal(cara, x, y + 1, z) === 0) ? y + 0.88 : y + 1;
+          const c010 = proyectarAEsfera(cara,x,yT,z), c110 = proyectarAEsfera(cara,x+1,yT,z), c111 = proyectarAEsfera(cara,x+1,yT,z+1), c011 = proyectarAEsfera(cara,x,yT,z+1);
+          const c000 = proyectarAEsfera(cara,x,y,z), c100 = proyectarAEsfera(cara,x+1,y,z), c101 = proyectarAEsfera(cara,x+1,y,z+1), c001 = proyectarAEsfera(cara,x,y,z+1);
+          const vis = v => isW ? [0,14,16,17,18].includes(v) : [0,8,14,16,17,18].includes(v);
+          if (vis(obtenerBloqueGlobal(cara,x,y+1,z))) pushQ(isW,c011,c111,c110,c010,obtenerUVCelda(t,'TOP'),br,1.0);
+          if (vis(obtenerBloqueGlobal(cara,x,y-1,z))) pushQ(isW,c000,c100,c101,c001,obtenerUVCelda(t,'BOTTOM'),br,0.55);
+          if (vis(obtenerBloqueGlobal(cara,x+1,y,z))) pushQ(isW,c111,c101,c100,c110,obtenerUVCelda(t,'SIDE'),br,0.82);
+          if (vis(obtenerBloqueGlobal(cara,x-1,y,z))) pushQ(isW,c010,c000,c001,c011,obtenerUVCelda(t,'SIDE'),br,0.82);
+          if (vis(obtenerBloqueGlobal(cara,x,y,z+1))) pushQ(isW,c011,c001,c101,c111,obtenerUVCelda(t,'SIDE'),br,0.72);
+          if (vis(obtenerBloqueGlobal(cara,x,y,z-1))) pushQ(isW,c110,c100,c000,c010,obtenerUVCelda(t,'SIDE'),br,0.72);
+        }
+      }
+      const opG = new THREE.BufferGeometry(); opG.setAttribute('position',new THREE.Float32BufferAttribute(opPos,3)); opG.setAttribute('uv',new THREE.Float32BufferAttribute(opUv,2)); opG.setAttribute('color',new THREE.Float32BufferAttribute(opCol,3)); opG.setIndex(opIdx); opG.computeVertexNormals();
+      const opM = new THREE.Mesh(opG, opaqueMaterial); scene.add(opM); opaqueMeshes[cara] = opM;
+      if (waV > 0) {
+        const waG = new THREE.BufferGeometry(); waG.setAttribute('position',new THREE.Float32BufferAttribute(waPos,3)); waG.setAttribute('uv',new THREE.Float32BufferAttribute(waUv,2)); waG.setAttribute('color',new THREE.Float32BufferAttribute(waCol,3)); waG.setIndex(waIdx); waG.computeVertexNormals();
+        const waM = new THREE.Mesh(waG, waterMaterial); waM.renderOrder = 1; scene.add(waM); waterMeshes[cara] = waM;
+      } else waterMeshes[cara] = null;
+    }
+
+    const mobsGroup = new THREE.Group(); scene.add(mobsGroup); const mobs = [];
+    function spawnearCriatura(type, pos3D) {
+      const root = new THREE.Group(), legs = [];
+      let body;
+      if (type === 'sheep') {
+        const wM = new THREE.MeshLambertMaterial({color:0xf8fafc}), sM = new THREE.MeshLambertMaterial({color:0xfed7aa}), dM = new THREE.MeshLambertMaterial({color:0x1e293b});
+        body = new THREE.Mesh(new THREE.BoxGeometry(0.62,0.54,0.88), wM); body.position.y = 0.56; root.add(body);
+        const hd = new THREE.Mesh(new THREE.BoxGeometry(0.4,0.38,0.44), sM); hd.position.set(0,0.72,-0.52); root.add(hd);
+        const eL = new THREE.Mesh(new THREE.BoxGeometry(0.07,0.07,0.04), dM); eL.position.set(-0.13,0.75,-0.74); const eR = eL.clone(); eR.position.x = 0.13; root.add(eL, eR);
+        for (const [lx,lz] of [[-0.2,-0.28],[0.2,-0.28],[-0.2,0.28],[0.2,0.28]]) { const l = new THREE.Mesh(new THREE.BoxGeometry(0.16,0.34,0.16), sM); l.position.set(lx,0.17,lz); root.add(l); legs.push(l); }
+      } else {
+        body = new THREE.Mesh(new THREE.BoxGeometry(0.76,0.72,0.76), new THREE.MeshLambertMaterial({color:0x22c55e,transparent:true,opacity:0.78})); body.position.y = 0.36; root.add(body);
+        const core = new THREE.Mesh(new THREE.BoxGeometry(0.46,0.44,0.46), new THREE.MeshLambertMaterial({color:0x15803d})); core.position.y = 0.36; root.add(core);
+      }
+      const hb = new THREE.Mesh(new THREE.BoxGeometry(0.95,1.0,1.1), new THREE.MeshBasicMaterial({visible:false})); hb.position.y = 0.5; root.add(hb);
+      const up = pos3D.clone().normalize(), fwd = new THREE.Vector3(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5).cross(up).normalize();
+      const mob = { type, mesh:root, legs, body, pos:pos3D.clone(), up, forward:fwd, velRadial:0, knockback:new THREE.Vector3(), onGround:false, hp:type==='sheep'?3:5, hurtTimer:0, fleeTimer:0, aiTimer:2, soundTimer:4, walkPhase:0 };
+      root.userData.mobRef = mob; mobsGroup.add(root); mobs.push(mob);
+    }
+
+    function poblarPlanetaConCriaturas() {
+      while (mobsGroup.children.length > 0) mobsGroup.remove(mobsGroup.children[0]); mobs.length = 0;
+      for (let c = 0; c < 6; c++) for (let i = 0; i < 12; i++) {
+        const gx = 4 + Math.floor(Math.random() * (GRID_RES - 8)), gz = 4 + Math.floor(Math.random() * (GRID_RES - 8));
+        for (let y = HEIGHT - 3; y > NIVEL_MAR + 1; y--) if (world[c][gx][y][gz] === 1 && world[c][gx][y+1][gz] === 0) {
+          if (mobs.length < 15) spawnearCriatura(mobs.filter(m => m.type === 'sheep').length < 9 ? 'sheep' : 'slime', proyectarAEsfera(c, gx + 0.5, y + 1.05, gz + 0.5));
+          break;
+        }
+      }
+    }
+
+    const remotePlayersGroup = new THREE.Group(); scene.add(remotePlayersGroup);
+    const remotePlayers = new Map();
+    function crearAvatarRemoto(nombre, col) {
+      const root = new THREE.Group(), shM = new THREE.MeshLambertMaterial({color:col}), ptM = new THREE.MeshLambertMaterial({color:0x1e3a8a}), skM = new THREE.MeshLambertMaterial({color:0xfed7aa});
+      const hd = new THREE.Mesh(new THREE.BoxGeometry(0.42,0.42,0.42), skM); hd.position.y = 1.48;
+      const tr = new THREE.Mesh(new THREE.BoxGeometry(0.46,0.62,0.24), shM); tr.position.y = 0.96;
+      const aL = new THREE.Group(); aL.position.set(-0.33,1.22,0); const mL = new THREE.Mesh(new THREE.BoxGeometry(0.18,0.58,0.18), skM); mL.position.y = -0.26; aL.add(mL);
+      const aR = new THREE.Group(); aR.position.set(0.33,1.22,0); const mR = new THREE.Mesh(new THREE.BoxGeometry(0.18,0.58,0.18), skM); mR.position.y = -0.26; aR.add(mR);
+      const hm = new THREE.Group(); hm.position.set(0,-0.52,-0.14); hm.rotation.set(0.85,0,0); aR.add(hm);
+      const lL = new THREE.Mesh(new THREE.BoxGeometry(0.2,0.64,0.2), ptM); lL.position.set(-0.12,0.32,0);
+      const lR = new THREE.Mesh(new THREE.BoxGeometry(0.2,0.64,0.2), ptM); lR.position.set(0.12,0.32,0);
+      const cv = document.createElement('canvas'); cv.width = 256; cv.height = 64; const cx = cv.getContext('2d');
+      cx.fillStyle = 'rgba(15,23,42,.78)'; cx.fillRect(16,12,224,40); cx.font = 'bold 24px system-ui'; cx.fillStyle = '#fff'; cx.textAlign = 'center'; cx.fillText(nombre || 'Amigo', 128, 40);
+      const sp = new THREE.Sprite(new THREE.SpriteMaterial({map:new THREE.CanvasTexture(cv),transparent:true})); sp.position.y = 2.05; sp.scale.set(1.5,0.38,1);
+      root.add(hd, tr, aL, aR, lL, lR, sp); remotePlayersGroup.add(root);
+      return { root, limbs:[lL,lR,aL,aR], handMount:hm, equippedId:-1, targetPos:new THREE.Vector3(), targetUp:new THREE.Vector3(0,1,0), targetForward:new THREE.Vector3(0,0,-1), moving:false, swinging:false, phase:0, swingPhase:0 };
+    }
+
+    const DEFAULT_SPAWN = new THREE.Vector3(0, RADIO_NUCLEO + NIVEL_MAR + 8, 0);
+    const player = { name:'Jugador', pos:DEFAULT_SPAWN.clone(), spawnPoint:DEFAULT_SPAWN.clone(), up:new THREE.Vector3(0,1,0), forward:new THREE.Vector3(0,0,-1), pitch:0, velRadial:0, onGround:false, wasInWater:false, hp:10, maxHp:10, invulnTimer:0, regenTimer:0, radius:0.26, height:1.70 };
+
+    const Net = {
+      peer:null, role:'solo', hostConn:null, clients:new Map(), syncTimer:0,
+      actualizarBadge() {
+        const b = document.getElementById('net-badge'), c = document.getElementById('peer-count');
+        if (this.role === 'host') { b.textContent = `Host (${this.peer.id})`; c.textContent = this.clients.size; }
+        else if (this.role === 'client') { b.textContent = 'Conectado'; c.textContent = remotePlayers.size; }
+        else { b.textContent = 'Solo / Local'; c.textContent = '0'; }
+      },
+      broadcast(msg, ex = null) {
+        if (this.role === 'host') this.clients.forEach((cn, id) => { if (id !== ex && cn.open) cn.send(msg); });
+        else if (this.role === 'client' && this.hostConn?.open) this.hostConn.send(msg);
+      },
+      enviarCambioBloque(cara, gx, gy, gz, id) { this.broadcast({ type:'block', cara, gx, gy, gz, id }); },
+      enviarEstadoCofre(key) { this.broadcast({ type:'chest_update', key, slots:chestData[key] || [] }); },
+      enviarEstadoHorno(key) { this.broadcast({ type:'furnace_update', key, state:furnaceData[key] }); },
+      procesarMensaje(sid, msg) {
+        if (!msg?.type) return;
+        if (msg.type === 'welcome' && this.role === 'client') {
+          modificaciones = msg.modificaciones || {}; chestData = msg.chestData || {}; furnaceData = msg.furnaceData || {}; sunAngle = msg.sunAngle || 0.65;
+          generarMundoBase(); aplicarModificacionesAlMundo();
+          for (let c = 0; c < 6; c++) reconstruirCara(c);
+          reconstruirAntorchas(); reconstruirCamas(); reconstruirCofres(); reconstruirHornos();
+          agregarMensajeChat('', 'Sincronizado con el planeta del anfitrión', true);
+        } else if (msg.type === 'chat') {
+          agregarMensajeChat(msg.name || 'Amigo', msg.text); SoundEngine.playChat();
+          if (this.role === 'host') this.broadcast(msg, sid);
+        } else if (msg.type === 'chest_update') {
+          chestData[msg.key] = msg.slots || []; if (chestOpen && activeChestKey === msg.key) renderizarModalCofre();
+          if (this.role === 'host') { guardarEnLocalStorage(true); this.broadcast(msg, sid); }
+        } else if (msg.type === 'furnace_update') {
+          furnaceData[msg.key] = msg.state; if (furnaceOpen && activeFurnaceKey === msg.key) renderizarModalHorno();
+          if (this.role === 'host') { guardarEnLocalStorage(true); this.broadcast(msg, sid); }
+        } else if (msg.type === 'block') {
+          world[msg.cara][msg.gx][msg.gy][msg.gz] = msg.id; modificaciones[`${msg.cara},${msg.gx},${msg.gy},${msg.gz}`] = msg.id;
+          if (msg.id === 0) { delete chestData[`${msg.cara},${msg.gx},${msg.gy},${msg.gz}`]; delete furnaceData[`${msg.cara},${msg.gx},${msg.gy},${msg.gz}`]; }
+          reconstruirAntorchas(); reconstruirCamas(); reconstruirCofres(); reconstruirHornos(); reconstruirCara(msg.cara);
+          if (this.role === 'host') { guardarEnLocalStorage(true); this.broadcast(msg, sid); }
+        } else if (msg.type === 'pos') {
+          let rp = remotePlayers.get(msg.id);
+          if (!rp) { rp = crearAvatarRemoto(msg.name, [0x0284c7,0x16a34a,0xd97706,0x9333ea][remotePlayers.size % 4]); remotePlayers.set(msg.id, rp); this.actualizarBadge(); }
+          rp.targetPos.fromArray(msg.pos); rp.targetUp.fromArray(msg.up); rp.targetForward.fromArray(msg.forward);
+          rp.moving = !!msg.moving; rp.swinging = !!msg.swinging;
+          if (rp.equippedId !== (msg.equippedId || 0)) {
+            rp.equippedId = msg.equippedId || 0;
+            while (rp.handMount.children.length > 0) rp.handMount.remove(rp.handMount.children[0]);
+            const m = crearMeshItemEquipado(rp.equippedId); if (m) { m.scale.setScalar(1.35); rp.handMount.add(m); }
+          }
+          if (this.role === 'host') this.broadcast(msg, sid);
+        } else if (msg.type === 'sleep_sync') {
+          sunAngle = msg.sunAngle;
+          agregarMensajeChat('', `${msg.name} durmió: ¡Amanecer!`, true);
+          if (this.role === 'host') this.broadcast(msg, sid);
+        } else if (msg.type === 'mobs_sync' && this.role === 'client') {
+          while (mobs.length < msg.list.length) spawnearCriatura(msg.list[mobs.length].t, new THREE.Vector3().fromArray(msg.list[mobs.length].p));
+          while (mobs.length > msg.list.length) mobsGroup.remove(mobs.pop().mesh);
+          msg.list.forEach((it, idx) => {
+            const m = mobs[idx];
+            m.pos.fromArray(it.p);
+            m.up.fromArray(it.u);
+            m.forward.fromArray(it.f);
+            m.mesh.position.copy(m.pos);
+            const bY = m.up.clone(), bZ = m.forward.clone().negate(), bX = new THREE.Vector3().crossVectors(bY, bZ).normalize();
+            m.mesh.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(bX, bY, bZ));
+          });
+        }
+      },
+      crearSala() {
+        if (typeof Peer === 'undefined') {
+          document.getElementById('net-status-text').textContent = 'PeerJS no cargó (revisar red o bloqueadores)';
+          return;
+        }
+        player.name = document.getElementById('player-name-input').value.trim() || 'Host';
+        const roomId = 'PLANETA-' + Math.floor(1000 + Math.random() * 9000);
+        const peerOpts = {
+          config: {
+            iceServers: [
+              { urls: 'stun:stun.l.google.com:19302' },
+              { urls: 'stun:stun1.l.google.com:19302' }
+            ]
+          }
+        };
+        this.peer = new Peer(roomId, peerOpts);
+        this.peer.on('open', id => {
+          this.role = 'host';
+          document.getElementById('host-info-row').style.display = 'block';
+          document.getElementById('room-code-display').textContent = id;
+          document.getElementById('net-status-text').textContent = 'Sala activa';
+          this.actualizarBadge();
+        });
+        this.peer.on('connection', conn => {
+          conn.on('open', () => {
+            this.clients.set(conn.peer, conn);
+            this.actualizarBadge();
+            conn.send({ type: 'welcome', modificaciones, chestData, furnaceData, sunAngle });
+          });
+          conn.on('data', d => this.procesarMensaje(conn.peer, d));
+          conn.on('close', () => {
+            this.clients.delete(conn.peer);
+            const rp = remotePlayers.get(conn.peer);
+            if (rp) { remotePlayersGroup.remove(rp.root); remotePlayers.delete(conn.peer); }
+            this.actualizarBadge();
+          });
+        });
+        this.peer.on('error', err => {
+          document.getElementById('net-status-text').textContent = 'Error Host: ' + err.type;
+        });
+      },
+      unirseSala(code) {
+        const cleanCode = (code || '').trim().toUpperCase();
+        if (!cleanCode) return;
+        if (typeof Peer === 'undefined') {
+          document.getElementById('net-status-text').textContent = 'PeerJS no cargó (revisar red o bloqueadores)';
+          return;
+        }
+        player.name = document.getElementById('player-name-input').value.trim() || 'Invitado';
+        document.getElementById('net-status-text').textContent = 'Conectando a ' + cleanCode + '...';
+        const peerOpts = {
+          config: {
+            iceServers: [
+              { urls: 'stun:stun.l.google.com:19302' },
+              { urls: 'stun:stun1.l.google.com:19302' }
+            ]
+          }
+        };
+        this.peer = new Peer(peerOpts);
+        this.peer.on('open', () => {
+          this.role = 'client';
+          const conn = this.peer.connect(cleanCode);
+          this.hostConn = conn;
+          conn.on('open', () => {
+            document.getElementById('net-status-text').textContent = 'Conectado a ' + cleanCode;
+            this.actualizarBadge();
+          });
+          conn.on('data', d => this.procesarMensaje(conn.peer, d));
+          conn.on('close', () => {
+            this.role = 'solo';
+            this.hostConn = null;
+            document.getElementById('net-status-text').textContent = 'Desconectado del host';
+            this.actualizarBadge();
+          });
+        });
+        this.peer.on('error', err => {
+          document.getElementById('net-status-text').textContent = 'Error al unir: ' + err.type;
+        });
+      }
+    };
+
+    document.getElementById('btn-host').addEventListener('click', () => Net.crearSala());
+    document.getElementById('btn-join').addEventListener('click', () => Net.unirseSala(document.getElementById('join-code-input').value));
+    document.getElementById('room-code-display').addEventListener('click', () => { navigator.clipboard?.writeText(document.getElementById('room-code-display').textContent); mostrarAviso('Código copiado'); });
+
+    const chestModal = document.getElementById('chest-modal'), chestSlotsGridEl = document.getElementById('chest-slots-grid'), chestPlayerBagEl = document.getElementById('chest-player-bag');
+    function abrirCofre(coord) {
+      if (craftingOpen || furnaceOpen || chatOpen) return;
+      activeChestKey = coord.key; if (!chestData[activeChestKey]) chestData[activeChestKey] = [];
+      chestOpen = true; resetMinado(); document.exitPointerLock();
+      document.getElementById('chest-coord-label').textContent = `${coord.gx},${coord.gy},${coord.gz}`;
+      SoundEngine.playChestOpen(true); renderizarModalCofre(); chestModal.style.display = 'flex';
+    }
+    function cerrarCofre() { if (!chestOpen) return; chestOpen = false; activeChestKey = null; chestModal.style.display = 'none'; SoundEngine.playChestOpen(false); document.body.requestPointerLock(); }
+    document.getElementById('btn-close-chest').addEventListener('click', cerrarCofre);
+
+    function renderizarModalCofre() {
+      if (!activeChestKey) return;
+      const slots = chestData[activeChestKey] || []; chestSlotsGridEl.innerHTML = '';
+      for (let i = 0; i < CHEST_CAPACITY; i++) {
+        const e = slots[i], cell = document.createElement('div');
+        if (e && ITEMS_INFO[e.id]) {
+          const inf = ITEMS_INFO[e.id]; cell.className = 'chest-cell';
+          cell.innerHTML = `<b>${inf.isTool ? '★' : e.count}</b><img src="${obtenerIconoURL(inf.atlasCol)}" /><span>${inf.name}</span>`;
+          cell.addEventListener('click', () => {
+            inventory[e.id] = (inventory[e.id] || 0) + 1; e.count -= 1; if (e.count <= 0) slots.splice(i, 1);
+            if (inf.isTool) equiparEnHotbar(e.id); SoundEngine.playPickup(); actualizarUIInventario(); Net.enviarEstadoCofre(activeChestKey); guardarEnLocalStorage(true);
+          });
+        } else { cell.className = 'chest-cell empty'; cell.innerHTML = '<span>Vacío</span>'; }
+        chestSlotsGridEl.appendChild(cell);
+      }
+      chestPlayerBagEl.innerHTML = '';
+      Object.keys(ITEMS_INFO).forEach(k => {
+        const id = Number(k), cnt = inventory[id] || 0; if (cnt <= 0) return;
+        const inf = ITEMS_INFO[id], chip = document.createElement('div'); chip.className = 'bag-chip';
+        chip.innerHTML = `<img src="${obtenerIconoURL(inf.atlasCol)}" /><span>${inf.name}: <b>${inf.isTool ? '★' : cnt}</b></span>`;
+        chip.addEventListener('click', () => {
+          const ex = !inf.isTool ? slots.find(s => s.id === id) : null;
+          if (ex) ex.count += 1; else { if (slots.length >= CHEST_CAPACITY) { mostrarAviso('Cofre lleno'); return; } slots.push({ id, count: 1 }); }
+          inventory[id] -= 1; SoundEngine.playPickup(); actualizarUIInventario(); Net.enviarEstadoCofre(activeChestKey); guardarEnLocalStorage(true);
+        });
+        chestPlayerBagEl.appendChild(chip);
+      });
+    }
+
+    const furnaceModal = document.getElementById('furnace-modal'), fSlotInEl = document.getElementById('f-slot-in'), fSlotFuelEl = document.getElementById('f-slot-fuel'), fSlotOutEl = document.getElementById('f-slot-out'), furnacePlayerBagEl = document.getElementById('furnace-player-bag');
+    function abrirHorno(coord) {
+      if (craftingOpen || chestOpen || chatOpen) return;
+      activeFurnaceKey = coord.key; if (!furnaceData[activeFurnaceKey]) furnaceData[activeFurnaceKey] = { inItem:null, fuelItem:null, outItem:null, burnLeft:0, progress:0 };
+      furnaceOpen = true; resetMinado(); document.exitPointerLock();
+      document.getElementById('furnace-coord-label').textContent = `${coord.gx},${coord.gy},${coord.gz}`;
+      SoundEngine.playChestOpen(true); renderizarModalHorno(); furnaceModal.style.display = 'flex';
+    }
+    function cerrarHorno() { if (!furnaceOpen) return; furnaceOpen = false; activeFurnaceKey = null; furnaceModal.style.display = 'none'; SoundEngine.playChestOpen(false); document.body.requestPointerLock(); }
+    document.getElementById('btn-close-furnace').addEventListener('click', cerrarHorno);
+
+    function retirarDeHorno(slotType) {
+      if (!activeFurnaceKey) return;
+      const f = furnaceData[activeFurnaceKey], e = f[slotType]; if (!e) return;
+      inventory[e.id] = (inventory[e.id] || 0) + e.count; f[slotType] = null; if (slotType === 'inItem') f.progress = 0;
+      SoundEngine.playPickup(); actualizarUIInventario(); Net.enviarEstadoHorno(activeFurnaceKey); guardarEnLocalStorage(true);
+    }
+    fSlotInEl.addEventListener('click', () => retirarDeHorno('inItem'));
+    fSlotFuelEl.addEventListener('click', () => retirarDeHorno('fuelItem'));
+    fSlotOutEl.addEventListener('click', () => retirarDeHorno('outItem'));
+
+    function pintarSlotHorno(el, e, txt) {
+      if (e && ITEMS_INFO[e.id]) { const inf = ITEMS_INFO[e.id]; el.innerHTML = `<b>${e.count}</b><img src="${obtenerIconoURL(inf.atlasCol)}" /><span>${inf.name}</span>`; }
+      else el.innerHTML = `<span style="color:#64748b">${txt}</span>`;
+    }
+    function renderizarModalHorno() {
+      if (!activeFurnaceKey) return;
+      const f = furnaceData[activeFurnaceKey];
+      pintarSlotHorno(fSlotInEl, f.inItem, 'Material'); pintarSlotHorno(fSlotFuelEl, f.fuelItem, 'Combustible'); pintarSlotHorno(fSlotOutEl, f.outItem, 'Salida');
+      furnacePlayerBagEl.innerHTML = '';
+      Object.keys(ITEMS_INFO).forEach(k => {
+        const id = Number(k), cnt = inventory[id] || 0; if (cnt <= 0) return;
+        const valid = !!(SMELT_MAP[id] || FUEL_POWER[id]), inf = ITEMS_INFO[id], chip = document.createElement('div');
+        chip.className = 'bag-chip'; if (!valid) chip.style.opacity = '0.45';
+        chip.innerHTML = `<img src="${obtenerIconoURL(inf.atlasCol)}" /><span>${inf.name}: <b>${inf.isTool ? '★' : cnt}</b></span>`;
+        chip.addEventListener('click', () => {
+          if (SMELT_MAP[id]) {
+            if (f.inItem && f.inItem.id !== id) { mostrarAviso('Retira primero el material actual'); return; }
+            if (!f.inItem) f.inItem = { id, count: 1 }; else f.inItem.count += 1; inventory[id] -= 1;
+          } else if (FUEL_POWER[id]) {
+            if (f.fuelItem && f.fuelItem.id !== id) { mostrarAviso('Retira primero el combustible actual'); return; }
+            if (!f.fuelItem) f.fuelItem = { id, count: 1 }; else f.fuelItem.count += 1; inventory[id] -= 1;
+          } else { mostrarAviso('No se puede fundir ni quemar'); return; }
+          SoundEngine.playPickup(); actualizarUIInventario(); Net.enviarEstadoHorno(activeFurnaceKey); guardarEnLocalStorage(true);
+        });
+        furnacePlayerBagEl.appendChild(chip);
+      });
+    }
+
+    function comerAlimentoActivo() {
+      const id = hotbarSlots[selectedSlotIdx], inf = ITEMS_INFO[id];
+      if (!inf || !inf.isFood || (inventory[id] || 0) <= 0) return false;
+      if (player.hp >= player.maxHp) { mostrarAviso('Salud ya está al máximo'); return true; }
+      inventory[id] -= 1; player.hp = Math.min(player.maxHp, player.hp + inf.heal);
+      actualizarUIHearts(player.hp, player.maxHp); actualizarUIInventario(); SoundEngine.playEat(); guardarEnLocalStorage(true);
+      const hf = document.getElementById('heal-flash'); hf.style.opacity = '1'; setTimeout(() => hf.style.opacity = '0', 220);
+      mostrarAviso(`Comiste ${inf.name}: +${inf.heal} ♥`); return true;
+    }
+
+    function daniarJugador(cant, srcPos = null) {
+      if (player.invulnTimer > 0) return;
+      player.hp = Math.max(0, player.hp - cant); player.invulnTimer = 0.85; player.regenTimer = 6.0;
+      actualizarUIHearts(player.hp, player.maxHp); SoundEngine.playPlayerHurt();
+      const df = document.getElementById('damage-flash'); df.style.opacity = '1'; setTimeout(() => df.style.opacity = '0', 200);
+      if (srcPos) { const p = player.pos.clone().sub(srcPos); p.addScaledVector(player.up, -p.dot(player.up)).normalize(); player.pos.addScaledVector(p, 0.55); player.velRadial = Math.max(player.velRadial, 4.5); }
+      if (player.hp <= 0) {
+        mostrarAviso('¡Has caído! Reapareciendo...'); player.hp = player.maxHp; player.velRadial = 0;
+        player.pos.copy(player.spawnPoint); player.up.copy(player.pos).normalize(); actualizarUIHearts(player.hp, player.maxHp);
+      }
+    }
+
+    function dormirEnCama(coord, elev) {
+      player.spawnPoint.copy(proyectarAEsfera(coord.cara, coord.gx + 0.5, coord.gy + 1.15, coord.gz + 0.5));
+      guardarEnLocalStorage(true);
+      if (elev > 0.15) { mostrarAviso('Reaparición guardada (solo duermes de noche)'); return; }
+      SoundEngine.playSleep(); const sf = document.getElementById('sleep-fade'); sf.style.opacity = '1';
+      setTimeout(() => {
+        for (let s = 0; s < 64; s++) {
+          sunAngle = (sunAngle + (Math.PI * 2) / 64) % (Math.PI * 2);
+          const ts = new THREE.Vector3(Math.cos(sunAngle), Math.sin(sunAngle) * 0.85, Math.sin(sunAngle) * 0.52).normalize();
+          if (player.up.dot(ts) > 0.38) break;
+        }
+        player.hp = player.maxHp; actualizarUIHearts(player.hp, player.maxHp); guardarEnLocalStorage(true);
+        Net.broadcast({ type: 'sleep_sync', sunAngle, name: player.name }); mostrarAviso('¡Amanecer! Salud restaurada'); sf.style.opacity = '0';
+      }, 550);
+    }
+
+    function golpearCriatura(mob) {
+      const act = ITEMS_INFO[hotbarSlots[selectedSlotIdx]], dmg = ((inventory[hotbarSlots[selectedSlotIdx]] || 0) > 0 && act?.damage) ? act.damage : 1;
+      SoundEngine.playMobHit(); mob.hp -= dmg; mob.hurtTimer = 0.35;
+      if (mob.type === 'sheep') { mob.fleeTimer = 4.0; SoundEngine.playBleat(1.0); }
+      const pd = mob.pos.clone().sub(player.pos); pd.addScaledVector(mob.up, -pd.dot(mob.up)).normalize();
+      mob.knockback.copy(pd).multiplyScalar(dmg >= 3 ? 10.5 : 7.5); mob.velRadial = 4.8;
+      if (mob.hp <= 0) {
+        if (mob.type === 'sheep') { soltarItemEnMundo(mob.pos.clone().addScaledVector(mob.up, 0.5), 15); soltarItemEnMundo(mob.pos.clone().addScaledVector(mob.up, 0.65), 32); }
+        else soltarItemEnMundo(mob.pos.clone().addScaledVector(mob.up, 0.5), Math.random() > 0.35 ? 6 : 7);
+        mobsGroup.remove(mob.mesh); mobs.splice(mobs.indexOf(mob), 1);
+      }
+    }
+
+    function serializarEstado() {
+      return { version:13, sunAngle, inventory, hotbarSlots, chestData, furnaceData, modificaciones, player:{ pos:player.pos.toArray(), spawnPoint:player.spawnPoint.toArray(), up:player.up.toArray(), forward:player.forward.toArray(), pitch:player.pitch, hp:player.hp } };
+    }
+    function guardarEnLocalStorage(sil = false) {
+      if (Net.role === 'client') return;
+      try { localStorage.setItem(STORAGE_KEY, JSON.stringify(serializarEstado())); if (!sil) mostrarAviso('Partida guardada'); } catch (e) {}
+    }
+    function cargarDesdeObjeto(d) {
+      if (!d?.modificaciones) return;
+      modificaciones = d.modificaciones; chestData = d.chestData || {}; furnaceData = d.furnaceData || {};
+      if (d.inventory) inventory = { ...inventory, ...d.inventory };
+      if (Array.isArray(d.hotbarSlots) && d.hotbarSlots.length === 9) hotbarSlots = d.hotbarSlots;
+      if (typeof d.sunAngle === 'number') sunAngle = d.sunAngle;
+      if (d.player) { player.pos.fromArray(d.player.pos); if (d.player.spawnPoint) player.spawnPoint.fromArray(d.player.spawnPoint); player.up.fromArray(d.player.up); player.forward.fromArray(d.player.forward); player.pitch = d.player.pitch || 0; if (typeof d.player.hp === 'number') player.hp = d.player.hp; }
+      actualizarUIHearts(player.hp, player.maxHp); actualizarUIInventario();
+      generarMundoBase(); aplicarModificacionesAlMundo();
+      for (let c = 0; c < 6; c++) reconstruirCara(c);
+      reconstruirAntorchas(); reconstruirCamas(); reconstruirCofres(); reconstruirHornos(); poblarPlanetaConCriaturas();
+    }
+
+    generarMundoBase();
+    try {
+      const prev = localStorage.getItem(STORAGE_KEY);
+      if (prev) cargarDesdeObjeto(JSON.parse(prev));
+      else { for (let c = 0; c < 6; c++) reconstruirCara(c); reconstruirAntorchas(); reconstruirCamas(); reconstruirCofres(); reconstruirHornos(); poblarPlanetaConCriaturas(); }
+    } catch (e) { for (let c = 0; c < 6; c++) reconstruirCara(c); }
+    actualizarUIHearts(player.hp, player.maxHp); actualizarUIInventario();
+
+    const craftingModal = document.getElementById('crafting-modal'), recipeListEl = document.getElementById('recipe-list'), bagGridEl = document.getElementById('bag-grid');
+    document.getElementById('tab-tools').addEventListener('click', () => { currentCraftTab = 'tools'; document.getElementById('tab-tools').classList.add('active'); document.getElementById('tab-blocks').classList.remove('active'); renderizarMenuCrafteo(); });
+    document.getElementById('tab-blocks').addEventListener('click', () => { currentCraftTab = 'blocks'; document.getElementById('tab-blocks').classList.add('active'); document.getElementById('tab-tools').classList.remove('active'); renderizarMenuCrafteo(); });
+
+    function puedeCraftear(r) { return !(r.isTool && (inventory[r.outId] || 0) > 0) && r.cost.every(c => (inventory[c.id] || 0) >= c.count); }
+    function equiparEnHotbar(id) {
+      const ex = hotbarSlots.indexOf(id); if (ex !== -1) { selectedSlotIdx = ex; return; }
+      const inf = ITEMS_INFO[id];
+      if (inf?.isTool) { const si = hotbarSlots.findIndex(x => ITEMS_INFO[x]?.isTool && ITEMS_INFO[x].toolType === inf.toolType); if (si !== -1) { hotbarSlots[si] = id; selectedSlotIdx = si; return; } }
+      hotbarSlots[selectedSlotIdx] = id;
+    }
+    function renderizarMenuCrafteo() {
+      recipeListEl.innerHTML = '';
+      for (const r of RECIPES.filter(x => x.tab === currentCraftTab)) {
+        const out = ITEMS_INFO[r.outId], ya = r.isTool && (inventory[r.outId] || 0) > 0;
+        const cost = r.cost.map(c => `${c.count} ${ITEMS_INFO[c.id].name} (${inventory[c.id] || 0})`).join(' + ');
+        const row = document.createElement('div'); row.className = 'recipe-row';
+        row.innerHTML = `<div class="recipe-info"><img src="${obtenerIconoURL(out.atlasCol)}" /><div><div class="recipe-title">${r.name}</div><div class="recipe-cost">Requiere: ${cost}</div></div></div><button class="btn-craft" ${puedeCraftear(r) ? '' : 'disabled'}>${ya ? 'En equipo' : 'Fabricar'}</button>`;
+        row.querySelector('button').addEventListener('click', () => {
+          if (!puedeCraftear(r)) return;
+          for (const c of r.cost) inventory[c.id] -= c.count;
+          inventory[r.outId] = (inventory[r.outId] || 0) + r.outCount;
+          if (r.isTool) equiparEnHotbar(r.outId);
+          SoundEngine.playCraft(); actualizarUIInventario(); guardarEnLocalStorage(true); mostrarAviso(`Fabricado: ${r.name}`);
+        });
+        recipeListEl.appendChild(row);
+      }
+      bagGridEl.innerHTML = '';
+      Object.keys(ITEMS_INFO).forEach(k => {
+        const id = Number(k), cnt = inventory[id] || 0; if (cnt <= 0) return;
+        const inf = ITEMS_INFO[id], chip = document.createElement('div'); chip.className = 'bag-chip';
+        chip.innerHTML = `<img src="${obtenerIconoURL(inf.atlasCol)}" /><span>${inf.name}: <b>${inf.isTool ? '★' : cnt}</b></span>`;
+        chip.addEventListener('click', () => { equiparEnHotbar(id); actualizarUIInventario(); mostrarAviso(`Equipado: ${inf.name}`); });
+        bagGridEl.appendChild(chip);
+      });
+    }
+
+    function toggleCraftingMenu() {
+      if (chatOpen || chestOpen || furnaceOpen) return;
+      craftingOpen = !craftingOpen; resetMinado();
+      if (craftingOpen) { document.exitPointerLock(); renderizarMenuCrafteo(); craftingModal.style.display = 'flex'; }
+      else { craftingModal.style.display = 'none'; document.body.requestPointerLock(); }
+    }
+    document.getElementById('btn-close-craft').addEventListener('click', toggleCraftingMenu);
+
+    document.getElementById('btn-export').addEventListener('click', () => {
+      const b = new Blob([JSON.stringify(serializarEstado(), null, 2)], { type:'application/json' }), u = URL.createObjectURL(b), a = document.createElement('a');
+      a.href = u; a.download = 'planeta-completo.json'; a.click(); URL.revokeObjectURL(u);
+    });
+    const fileInput = document.getElementById('file-input');
+    document.getElementById('btn-import').addEventListener('click', () => fileInput.click());
+    fileInput.addEventListener('change', e => {
+      const f = e.target.files[0]; if (!f) return;
+      const rd = new FileReader(); rd.onload = ev => { try { cargarDesdeObjeto(JSON.parse(ev.target.result)); guardarEnLocalStorage(true); mostrarAviso('Mundo importado'); } catch (err) {} }; rd.readAsText(f);
+    });
+    document.getElementById('btn-reset').addEventListener('click', () => {
+      localStorage.removeItem(STORAGE_KEY); modificaciones = {}; chestData = {}; furnaceData = {};
+      inventory = { 1:0, 2:0, 4:0, 5:0, 6:0, 7:0, 9:0, 10:0, 11:0, 12:0, 13:0, 14:4, 15:0, 16:0, 17:1, 18:0, 32:0, 33:1, 34:0, 35:0 };
+      hotbarSlots = [18, 33, 14, 17, 16, 2, 4, 9, 12]; selectedSlotIdx = 0;
+      player.pos.copy(DEFAULT_SPAWN); player.spawnPoint.copy(DEFAULT_SPAWN); player.hp = player.maxHp;
+      actualizarUIHearts(player.hp, player.maxHp); actualizarUIInventario(); generarMundoBase();
+      for (let c = 0; c < 6; c++) reconstruirCara(c);
+      reconstruirAntorchas(); reconstruirCamas(); reconstruirCofres(); reconstruirHornos(); poblarPlanetaConCriaturas();
+      mostrarAviso('Planeta reiniciado');
+    });
+
+    function obtenerBloqueEnPunto(p) {
+      const gy = Math.floor(p.length() - RADIO_NUCLEO); if (gy <= 0) return 3; if (gy >= HEIGHT) return 0;
+      const { cara, gx, gz } = puntoACoordLogica(p); return world[cara][gx][gy][gz];
+    }
+    function esPuntoSolido(p) { return ![0,8,14,16].includes(obtenerBloqueEnPunto(p)); }
+
+    function moverConColision(dir, dist) {
+      if (dist <= 0.0001) return;
+      const dest = player.pos.clone().addScaledVector(dir, dist), upL = dest.clone().normalize(), perp = new THREE.Vector3().crossVectors(dir, upL).normalize();
+      const muestras = [dest.clone().addScaledVector(dir, player.radius), dest.clone().addScaledVector(dir, player.radius * 0.7).addScaledVector(perp, player.radius * 0.65), dest.clone().addScaledVector(dir, player.radius * 0.7).addScaledVector(perp, -player.radius * 0.65)];
+      let bPies = false, bCuerpo = false, topEsc = -1;
+      for (const m of muestras) {
+        const pP = m.clone().addScaledVector(upL, 0.52), pM = m.clone().addScaledVector(upL, 1.18), pC = m.clone().addScaledVector(upL, 1.65);
+        if (esPuntoSolido(pP)) { bPies = true; topEsc = Math.max(topEsc, RADIO_NUCLEO + Math.floor(pP.length() - RADIO_NUCLEO) + 1.02); }
+        if (esPuntoSolido(pM) || esPuntoSolido(pC)) bCuerpo = true;
+      }
+      if (!bPies && !bCuerpo) { player.pos.copy(dest); return; }
+      if (bPies && !bCuerpo && player.onGround && !esPuntoSolido(dest.clone().normalize().multiplyScalar(topEsc + player.height))) {
+        player.pos.copy(dest).normalize().multiplyScalar(topEsc); player.velRadial = 0;
+      }
+    }
+
+    const keys = {};
+    window.addEventListener('keydown', e => {
+      if (chatOpen) return;
+      keys[e.code] = true;
+      if (e.code === 'Enter' && document.pointerLockElement === document.body && !craftingOpen && !chestOpen && !furnaceOpen) { e.preventDefault(); abrirChat(); return; }
+      if (e.code === 'KeyE') { if (chestOpen) { cerrarCofre(); return; } if (furnaceOpen) { cerrarHorno(); return; } if (document.pointerLockElement === document.body || craftingOpen) toggleCraftingMenu(); return; }
+      if (e.code === 'Escape') { if (chestOpen) { cerrarCofre(); return; } if (furnaceOpen) { cerrarHorno(); return; } }
+      if (e.code === 'KeyM') { SoundEngine.init(); SoundEngine.toggleMute(); return; }
+      if (craftingOpen || chestOpen || furnaceOpen) return;
+      if (e.code.startsWith('Digit')) { const n = parseInt(e.code.replace('Digit',''), 10); if (n >= 1 && n <= 9) seleccionarCasilla(n - 1); }
+      if (e.code === 'KeyL') { torchOn = !torchOn; torchLight.visible = torchOn; document.getElementById('torch-state').textContent = torchOn ? 'ON' : 'OFF'; }
+      if (e.code === 'KeyG') guardarEnLocalStorage(false);
+    });
+    window.addEventListener('keyup', e => keys[e.code] = false);
+    window.addEventListener('wheel', e => { if (document.pointerLockElement === document.body && !craftingOpen && !chestOpen && !furnaceOpen && !chatOpen) seleccionarCasilla(selectedSlotIdx + Math.sign(e.deltaY)); });
+
+    const overlay = document.getElementById('overlay');
+    document.getElementById('btn-play').addEventListener('click', () => { SoundEngine.init(); player.name = document.getElementById('player-name-input').value.trim() || player.name; if (!craftingOpen && !chestOpen && !furnaceOpen && !chatOpen) document.body.requestPointerLock(); });
+    document.addEventListener('pointerlockchange', () => {
+      if (craftingOpen || chestOpen || furnaceOpen || chatOpen) overlay.style.display = 'none';
+      else { overlay.style.display = document.pointerLockElement === document.body ? 'none' : 'flex'; if (document.pointerLockElement !== document.body) resetMinado(); }
+    });
+    window.addEventListener('mousemove', e => {
+      if (document.pointerLockElement !== document.body || craftingOpen || chestOpen || furnaceOpen || chatOpen) return;
+      player.forward.applyAxisAngle(player.up, -e.movementX * 0.0022).normalize();
+      player.pitch = THREE.MathUtils.clamp(player.pitch - e.movementY * 0.0022, -Math.PI / 2.1, Math.PI / 2.1);
+    });
+
+    const mineBarWrap = document.getElementById('mine-bar-wrap'), mineBarFill = document.getElementById('mine-bar-fill');
+    let isMining = false, miningKey = '', miningProgress = 0, swingAnim = 0, hitSoundPlayed = false;
+    function resetMinado() { isMining = false; miningKey = ''; miningProgress = 0; hitSoundPlayed = false; mineBarWrap.style.display = 'none'; crackHighlightMesh.visible = false; }
+
+    function romperBloqueConfirmado(cara, gx, gy, gz, bAct) {
+      SoundEngine.playBreak((BLOCK_STATS[bAct] || { toolType:'stone' }).toolType);
+      const centro = proyectarAEsfera(cara, gx + 0.5, gy + 0.5, gz + 0.5);
+      soltarItemEnMundo(centro, bAct);
+      const key = `${cara},${gx},${gy},${gz}`;
+      if (bAct === 17) { (chestData[key] || []).forEach(it => { for (let q = 0; q < it.count; q++) soltarItemEnMundo(centro, it.id); }); delete chestData[key]; }
+      else if (bAct === 18) { const f = furnaceData[key]; if (f) [f.inItem, f.fuelItem, f.outItem].forEach(sl => { if (sl) for (let q = 0; q < sl.count; q++) soltarItemEnMundo(centro, sl.id); }); delete furnaceData[key]; }
+      world[cara][gx][gy][gz] = 0; modificaciones[key] = 0; Net.enviarCambioBloque(cara, gx, gy, gz, 0);
+      if (bAct === 14) reconstruirAntorchas(); else if (bAct === 16) reconstruirCamas(); else if (bAct === 17) reconstruirCofres(); else if (bAct === 18) reconstruirHornos();
+      else {
+        const s = new Set([cara]);
+        if (gx === 0) s.add(puntoACoordLogica(proyectarAEsfera(cara, -0.5, gy + 0.5, gz + 0.5)).cara);
+        if (gx === GRID_RES - 1) s.add(puntoACoordLogica(proyectarAEsfera(cara, GRID_RES + 0.5, gy + 0.5, gz + 0.5)).cara);
+        if (gz === 0) s.add(puntoACoordLogica(proyectarAEsfera(cara, gx + 0.5, gy + 0.5, -0.5)).cara);
+        if (gz === GRID_RES - 1) s.add(puntoACoordLogica(proyectarAEsfera(cara, gx + 0.5, gy + 0.5, GRID_RES + 0.5)).cara);
+        s.forEach(c => reconstruirCara(c));
+      }
+      guardarEnLocalStorage(true);
+    }
+
+    let currentElevacionSolar = 1.0;
+    const raycaster = new THREE.Raycaster();
+    window.addEventListener('mousedown', e => {
+      if (document.pointerLockElement !== document.body || craftingOpen || chestOpen || furnaceOpen || chatOpen) return;
+      SoundEngine.init();
+      if (e.button === 0) {
+        swingAnim = 1.0; hitSoundPlayed = false;
+        raycaster.setFromCamera(new THREE.Vector2(0, 0), camera);
+        const mHits = raycaster.intersectObjects(mobsGroup.children, true);
+        if (mHits.length > 0 && mHits[0].distance < 4.5) {
+          let o = mHits[0].object; while (o && !o.userData.mobRef) o = o.parent;
+          if (o?.userData.mobRef) { golpearCriatura(o.userData.mobRef); return; }
+        }
+        const ai = ITEMS_INFO[hotbarSlots[selectedSlotIdx]];
+        if (ai?.toolType === 'sword' && (inventory[hotbarSlots[selectedSlotIdx]] || 0) > 0) SoundEngine.playSwordSlash();
+        isMining = true;
+      } else if (e.button === 2) {
+        swingAnim = 1.0; raycaster.setFromCamera(new THREE.Vector2(0, 0), camera);
+        const fH = raycaster.intersectObjects(furnacesGroup.children, true);
+        if (fH.length > 0 && fH[0].distance < 5.5) { let o = fH[0].object; while (o && !o.userData.furnaceCoord) o = o.parent; if (o?.userData.furnaceCoord) { abrirHorno(o.userData.furnaceCoord); return; } }
+        const cH = raycaster.intersectObjects(chestsGroup.children, true);
+        if (cH.length > 0 && cH[0].distance < 5.5) { let o = cH[0].object; while (o && !o.userData.chestCoord) o = o.parent; if (o?.userData.chestCoord) { abrirCofre(o.userData.chestCoord); return; } }
+        const bH = raycaster.intersectObjects(bedsGroup.children, true);
+        if (bH.length > 0 && bH[0].distance < 5.5) { let o = bH[0].object; while (o && !o.userData.bedCoord) o = o.parent; if (o?.userData.bedCoord) { dormirEnCama(o.userData.bedCoord, currentElevacionSolar); return; } }
+        if (comerAlimentoActivo()) return;
+
+        const hits = raycaster.intersectObjects([...opaqueMeshes, ...chestsGroup.children, ...furnacesGroup.children], true);
+        if (hits.length > 0 && hits[0].distance < 7.0) {
+          const hit = hits[0], nrm = hit.face.normal.clone().transformDirection(hit.object.matrixWorld);
+          const { cara, gx, gy, gz } = puntoACoordLogica(hit.point.clone().addScaledVector(nrm, 0.25));
+          if (gy > 0 && gy < HEIGHT && (world[cara][gx][gy][gz] === 0 || world[cara][gx][gy][gz] === 8)) {
+            const sId = hotbarSlots[selectedSlotIdx], sInf = ITEMS_INFO[sId];
+            if (sInf?.isTool || sId === 34 || sId === 35) { mostrarAviso('Este ítem no se coloca en el suelo'); return; }
+            if ((inventory[sId] || 0) <= 0) { mostrarAviso(`Sin ${sInf.name}`); return; }
+            SoundEngine.playPlace(); inventory[sId]--; actualizarUIInventario();
+            const key = `${cara},${gx},${gy},${gz}`; world[cara][gx][gy][gz] = sId; modificaciones[key] = sId; Net.enviarCambioBloque(cara, gx, gy, gz, sId);
+            if (sId === 14) reconstruirAntorchas();
+            else if (sId === 16) { reconstruirCamas(); player.spawnPoint.copy(proyectarAEsfera(cara, gx + 0.5, gy + 1.15, gz + 0.5)); mostrarAviso('Cama colocada'); }
+            else if (sId === 17) { chestData[key] = []; reconstruirCofres(); Net.enviarEstadoCofre(key); mostrarAviso('Cofre colocado'); }
+            else if (sId === 18) { furnaceData[key] = { inItem:null, fuelItem:null, outItem:null, burnLeft:0, progress:0 }; reconstruirHornos(); Net.enviarEstadoHorno(key); mostrarAviso('Horno colocado'); }
+            else {
+              const s = new Set([cara]);
+              if (gx === 0) s.add(puntoACoordLogica(proyectarAEsfera(cara, -0.5, gy + 0.5, gz + 0.5)).cara);
+              if (gx === GRID_RES - 1) s.add(puntoACoordLogica(proyectarAEsfera(cara, GRID_RES + 0.5, gy + 0.5, gz + 0.5)).cara);
+              if (gz === 0) s.add(puntoACoordLogica(proyectarAEsfera(cara, gx + 0.5, gy + 0.5, -0.5)).cara);
+              if (gz === GRID_RES - 1) s.add(puntoACoordLogica(proyectarAEsfera(cara, gx + 0.5, gy + 0.5, GRID_RES + 0.5)).cara);
+              s.forEach(c => reconstruirCara(c));
+            }
+            guardarEnLocalStorage(true);
+          }
+        }
+      }
+    });
+    window.addEventListener('mouseup', e => { if (e.button === 0) resetMinado(); });
+    window.addEventListener('contextmenu', e => e.preventDefault());
+
+    const clock = new THREE.Clock(), downRay = new THREE.Raycaster(), underwaterTint = document.getElementById('underwater-tint'), tempSky = new THREE.Color();
+    let walkBobTime = 0, lastStepPhase = 0;
+
+    function animate() {
+      requestAnimationFrame(animate);
+      const dt = Math.min(clock.getDelta(), 0.05);
+      if (player.invulnTimer > 0) player.invulnTimer = Math.max(0, player.invulnTimer - dt);
+      if (player.hp < player.maxHp) { player.regenTimer -= dt; if (player.regenTimer <= 0) { player.hp = Math.min(player.maxHp, player.hp + 1); player.regenTimer = 3.5; actualizarUIHearts(player.hp, player.maxHp); } }
+
+      sunAngle = (sunAngle + ((!chatOpen && keys['KeyT']) ? 0.65 : 0.035) * dt) % (Math.PI * 2);
+      const sunDir = new THREE.Vector3(Math.cos(sunAngle), Math.sin(sunAngle) * 0.85, Math.sin(sunAngle) * 0.52).normalize();
+      sunLight.position.copy(sunDir).multiplyScalar(220); sunMesh.position.copy(sunDir).multiplyScalar(280);
+
+      if (Net.role !== 'client') {
+        for (let i = mobs.length - 1; i >= 0; i--) {
+          const m = mobs[i], nUp = m.pos.clone().normalize();
+          m.forward.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(m.up, nUp)).addScaledVector(nUp, -m.forward.dot(nUp)).normalize(); m.up.copy(nUp);
+          if (m.knockback.lengthSq() > 0.01) { const kb = m.pos.clone().addScaledVector(m.knockback, dt); if (!esPuntoSolido(kb.clone().addScaledVector(m.up, 0.45))) m.pos.copy(kb); m.knockback.multiplyScalar(Math.max(0, 1 - 8 * dt)); }
+          if (m.hurtTimer > 0) { m.hurtTimer = Math.max(0, m.hurtTimer - dt); m.body.material.emissive?.setHex(m.hurtTimer > 0 ? 0x991b1b : 0x000000); }
+          const vJ = player.pos.clone().sub(m.pos), distJ = vJ.length(), dirJ = vJ.clone().addScaledVector(m.up, -vJ.dot(m.up)); if (dirJ.lengthSq() > 0.001) dirJ.normalize();
+          m.aiTimer -= dt; if (m.fleeTimer > 0) m.fleeTimer -= dt;
+          let spd = 0;
+          if (m.type === 'sheep') {
+            if (m.fleeTimer > 0) { m.forward.copy(dirJ).negate(); spd = 4.4; }
+            else { if (m.aiTimer <= 0) { m.aiTimer = 2 + Math.random() * 3; m.forward.applyAxisAngle(m.up, (Math.random() - 0.5) * 2.4).addScaledVector(m.up, -m.forward.dot(m.up)).normalize(); } spd = m.aiTimer > 1.2 ? 1.5 : 0; }
+          } else {
+            if (distJ < 11 && distJ > 1.05) { m.forward.copy(dirJ); spd = 3.2; }
+            else { if (m.aiTimer <= 0) { m.aiTimer = 2 + Math.random() * 2; m.forward.applyAxisAngle(m.up, (Math.random() - 0.5) * 2.8).addScaledVector(m.up, -m.forward.dot(m.up)).normalize(); } spd = 1.8; }
+          }
+          if (spd > 0) {
+            const pb = m.pos.clone().addScaledVector(m.forward, 0.85), pu = pb.clone().normalize();
+            if (obtenerBloqueEnPunto(pb.clone().addScaledVector(pu, -0.35)) === 8 || !esPuntoSolido(pb.clone().addScaledVector(pu, -1.35)) || (esPuntoSolido(pb.clone().addScaledVector(pu, 0.45)) && esPuntoSolido(pb.clone().addScaledVector(pu, 1.25)))) {
+              m.forward.applyAxisAngle(m.up, 2.0).addScaledVector(m.up, -m.forward.dot(m.up)).normalize();
+            } else if (m.type === 'slime') { if (m.onGround) { m.velRadial = 5.6; m.onGround = false; } else m.pos.addScaledVector(m.forward, spd * dt); }
+            else {
+              const np = m.pos.clone().addScaledVector(m.forward, spd * dt);
+              if (esPuntoSolido(pb.clone().addScaledVector(pu, 0.45)) && m.onGround) { m.pos.copy(np).normalize().multiplyScalar(RADIO_NUCLEO + Math.floor(pb.clone().addScaledVector(pu, 0.45).length() - RADIO_NUCLEO) + 1.02); m.velRadial = 0; }
+              else m.pos.copy(np);
+            }
+          }
+          const pd = m.pos.clone().addScaledVector(m.up, -0.08 + m.velRadial * dt);
+          if (esPuntoSolido(pd) && m.velRadial <= 0) { m.pos.normalize().multiplyScalar(RADIO_NUCLEO + Math.floor(pd.length() - RADIO_NUCLEO) + 1.01); m.velRadial = 0; m.onGround = true; }
+          else { m.onGround = false; m.velRadial -= 20 * dt; m.pos.addScaledVector(m.up, m.velRadial * dt); }
+          if (m.type === 'slime' && distJ < 1.15 && m.hurtTimer <= 0) daniarJugador(2, m.pos);
+          m.mesh.position.copy(m.pos);
+          const bY = m.up.clone(), bZ = m.forward.clone().negate(), bX = new THREE.Vector3().crossVectors(bY, bZ).normalize();
+          m.mesh.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(bX, bY, bZ));
+          if (m.type === 'sheep' && m.legs.length === 4) { m.walkPhase += dt * spd * 5.5; const sw = spd > 0.1 ? Math.sin(m.walkPhase) * 0.55 : 0; m.legs[0].rotation.x = sw; m.legs[1].rotation.x = -sw; m.legs[2].rotation.x = -sw; m.legs[3].rotation.x = sw; }
+        }
+      }
+
+      remotePlayers.forEach(rp => {
+        rp.root.position.lerp(rp.targetPos, Math.min(1, dt * 14));
+        const bY = rp.targetUp.clone().normalize(), bZ = rp.targetForward.clone().negate(), bX = new THREE.Vector3().crossVectors(bY, bZ).normalize();
+        rp.root.quaternion.slerp(new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(bX, bY, bZ)), Math.min(1, dt * 14));
+        if (rp.moving) { rp.phase += dt * 11; const s = Math.sin(rp.phase) * 0.55; rp.limbs[0].rotation.x = s; rp.limbs[1].rotation.x = -s; rp.limbs[2].rotation.x = -s * 0.8; if (!rp.swinging) rp.limbs[3].rotation.x = s * 0.8; }
+        else { rp.limbs[0].rotation.x = rp.limbs[1].rotation.x = rp.limbs[2].rotation.x = 0; if (!rp.swinging) rp.limbs[3].rotation.x = 0; }
+        if (rp.swinging) { rp.swingPhase += dt * 16; rp.limbs[3].rotation.x = 0.65 + Math.sin(rp.swingPhase) * 0.85; }
+      });
+
+      actualizarHornos(dt);
+
+      if (isMining && document.pointerLockElement === document.body && !craftingOpen && !chestOpen && !furnaceOpen && !chatOpen) {
+        if (swingAnim <= 0.1) { swingAnim = 1.0; hitSoundPlayed = false; }
+        raycaster.setFromCamera(new THREE.Vector2(0, 0), camera);
+        const hits = raycaster.intersectObjects([...opaqueMeshes, ...torchGroup.children, ...bedsGroup.children, ...chestsGroup.children, ...furnacesGroup.children], true);
+        if (hits.length > 0 && hits[0].distance < 7.0) {
+          const hit = hits[0]; let propC = null, isP = false, o = hit.object;
+          while (o) { if (o === torchGroup) { isP = true; break; } if (o.userData?.bedCoord) { propC = o.userData.bedCoord; break; } if (o.userData?.chestCoord) { propC = o.userData.chestCoord; break; } if (o.userData?.furnaceCoord) { propC = o.userData.furnaceCoord; break; } o = o.parent; }
+          const { cara, gx, gy, gz } = propC || (isP ? puntoACoordLogica(hit.point) : puntoACoordLogica(hit.point.clone().addScaledVector(hit.face.normal.clone().transformDirection(hit.object.matrixWorld), -0.25)));
+          const bAct = (gy > 0 && gy < HEIGHT) ? world[cara][gx][gy][gz] : 0;
+          if (bAct !== 0 && bAct !== 3) {
+            const k = `${cara},${gx},${gy},${gz}`; if (miningKey !== k) { miningKey = k; miningProgress = 0; }
+            const st = BLOCK_STATS[bAct] || { hardness:1, toolType:'stone' }, aId = hotbarSlots[selectedSlotIdx], tInf = ITEMS_INFO[aId];
+            const mult = ((inventory[aId] || 0) > 0 && tInf?.isTool && tInf.toolType === st.toolType) ? tInf.speedMult : 1.0;
+            miningProgress += (mult / st.hardness) * dt;
+            if (swingAnim < 0.55 && !hitSoundPlayed) { SoundEngine.playMineHit(st.toolType); hitSoundPlayed = true; }
+            mineBarWrap.style.display = 'block'; mineBarFill.style.width = `${Math.min(100, miningProgress * 100)}%`;
+            actualizarHighlightBloque(cara, gx, gy, gz, Math.min(1, miningProgress));
+            if (miningProgress >= 1.0) { romperBloqueConfirmado(cara, gx, gy, gz, bAct); miningKey = ''; miningProgress = 0; mineBarWrap.style.display = 'none'; crackHighlightMesh.visible = false; }
+          } else { resetMinado(); isMining = true; }
+        } else { mineBarWrap.style.display = 'none'; crackHighlightMesh.visible = false; miningProgress = 0; }
+      }
+
+      const centroJ = player.pos.clone().addScaledVector(player.up, 0.9);
+      for (let i = droppedItems.length - 1; i >= 0; i--) {
+        const it = droppedItems[i]; it.age += dt; const iUp = it.pos.clone().normalize();
+        if (it.velTangencial.lengthSq() > 0.001) { const nt = it.pos.clone().addScaledVector(it.velTangencial, dt); if (!esPuntoSolido(nt)) it.pos.copy(nt); it.velTangencial.multiplyScalar(Math.max(0, 1 - 6 * dt)); }
+        const pb = it.pos.clone().addScaledVector(iUp, -0.18 + it.velRadial * dt);
+        if (esPuntoSolido(pb) && it.velRadial <= 0) it.velRadial = 0; else { it.velRadial -= 16 * dt; it.pos.addScaledVector(iUp, it.velRadial * dt); }
+        const vJ = centroJ.clone().sub(it.pos), dist = vJ.length();
+        if (dist < 2.6 && it.age > 0.25) it.pos.addScaledVector(vJ.normalize(), 9.5 * dt);
+        if (dist < 0.85 && it.age > 0.25) { inventory[it.id] = (inventory[it.id] || 0) + 1; SoundEngine.playPickup(); actualizarUIInventario(); guardarEnLocalStorage(true); scene.remove(it.mesh); droppedItems.splice(i, 1); continue; }
+        it.mesh.position.copy(it.pos).addScaledVector(iUp, Math.sin(it.age * 4 + it.phase) * 0.08 + 0.14);
+        it.mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), iUp); it.mesh.rotateY(it.age * 2.2);
+      }
+
+      const nUp = player.pos.clone().normalize();
+      player.forward.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(player.up, nUp)).normalize(); player.up.copy(nUp);
+      if (esPuntoSolido(player.pos.clone().addScaledVector(player.up, 0.35))) { player.pos.addScaledVector(player.up, 0.5); player.velRadial = 0; }
+      const right = new THREE.Vector3().crossVectors(player.forward, player.up).normalize(), fwdFlat = new THREE.Vector3().crossVectors(player.up, right).normalize();
+
+      const enAgua = obtenerBloqueEnPunto(player.pos.clone().addScaledVector(player.up, 0.5)) === 8;
+      if (enAgua !== player.wasInWater) { SoundEngine.playSplash(); player.wasInWater = enAgua; }
+      const ojosAgua = obtenerBloqueEnPunto(player.pos.clone().addScaledVector(player.up, 1.55)) === 8;
+      underwaterTint.style.display = ojosAgua ? 'block' : 'none';
+
+      let isMoving = false;
+      if (!craftingOpen && !chestOpen && !furnaceOpen && !chatOpen) {
+        const spd = (enAgua ? 4.2 : (keys['ShiftLeft'] ? 11.5 : 6.5)) * dt;
+        let mF = (keys['KeyW'] ? 1 : 0) - (keys['KeyS'] ? 1 : 0), mR = (keys['KeyD'] ? 1 : 0) - (keys['KeyA'] ? 1 : 0);
+        isMoving = mF !== 0 || mR !== 0;
+        if (mF !== 0 && mR !== 0) { mF *= 0.7071; mR *= 0.7071; }
+        if (mF !== 0) moverConColision(fwdFlat.clone().multiplyScalar(Math.sign(mF)), Math.abs(mF) * spd);
+        if (mR !== 0) moverConColision(right.clone().multiplyScalar(Math.sign(mR)), Math.abs(mR) * spd);
+      }
+
+      if (Net.role !== 'solo' && Net.peer?.id) {
+        Net.syncTimer += dt;
+        if (Net.syncTimer >= 0.066) {
+          Net.syncTimer = 0;
+          Net.broadcast({ type:'pos', id:Net.peer.id, name:player.name, pos:player.pos.toArray(), up:player.up.toArray(), forward:fwdFlat.toArray(), moving:isMoving, swinging:(isMining || swingAnim > 0.25), equippedId:obtenerIdEquipadoActivo() });
+          if (Net.role === 'host' && Net.clients.size > 0) Net.broadcast({ type:'mobs_sync', list:mobs.map(m => ({ t:m.type, p:m.pos.toArray(), u:m.up.toArray(), f:m.forward.toArray() })) });
+        }
+      }
+
+      if (isMoving && (player.onGround || enAgua)) {
+        walkBobTime += dt * (keys['ShiftLeft'] ? 13.5 : 9.5);
+        const sp = Math.floor(walkBobTime / Math.PI);
+        if (sp !== lastStepPhase) { lastStepPhase = sp; if (!enAgua) SoundEngine.playStep(obtenerBloqueEnPunto(player.pos.clone().addScaledVector(player.up, -0.35))); }
+      } else { walkBobTime = 0; lastStepPhase = 0; }
+
+      const bx = isMoving ? Math.cos(walkBobTime) * 0.022 : 0, by = isMoving ? Math.abs(Math.sin(walkBobTime)) * 0.022 : Math.sin(performance.now() * 0.002) * 0.004;
+      if (swingAnim > 0) swingAnim = Math.max(0, swingAnim - dt * 4.2);
+      const sc = Math.sin(swingAnim * Math.PI);
+      handPivot.position.set(0.36 + bx - sc * 0.08, -0.32 + by - sc * 0.09, -0.52 - sc * 0.12);
+      handPivot.rotation.set(-sc * 0.85, sc * 0.25, sc * 0.35);
+
+      const cCint = player.pos.clone().addScaledVector(player.up, 0.85);
+      downRay.set(cCint, player.up.clone().negate());
+      const fH = downRay.intersectObjects([...opaqueMeshes, ...chestsGroup.children, ...furnacesGroup.children], true);
+      const dSuelo = fH.length > 0 ? fH[0].distance - 0.85 : 999;
+
+      if (enAgua) { player.onGround = false; player.velRadial = (!craftingOpen && !chestOpen && !furnaceOpen && !chatOpen && keys['Space']) ? 4.6 : Math.max(player.velRadial - 6 * dt, -2.2); }
+      else if (dSuelo <= 0.14 && player.velRadial <= 0) {
+        if (player.velRadial < -15.5) { const fd = Math.floor((-player.velRadial - 14) * 0.6); if (fd > 0) daniarJugador(fd); }
+        player.onGround = true; player.velRadial = 0; player.pos.addScaledVector(player.up, -dSuelo + 0.02);
+        if (!craftingOpen && !chestOpen && !furnaceOpen && !chatOpen && keys['Space']) { player.velRadial = 8.5; player.onGround = false; }
+      } else { player.onGround = false; player.velRadial -= 22 * dt; }
+
+      if (player.velRadial > 0 && esPuntoSolido(player.pos.clone().addScaledVector(player.up, player.height + player.velRadial * dt))) player.velRadial = 0;
+      player.pos.addScaledVector(player.up, player.velRadial * dt);
+      if (player.pos.length() < RADIO_NUCLEO + 1.02) { player.pos.normalize().multiplyScalar(RADIO_NUCLEO + 1.02); player.velRadial = 0; }
+
+      const eye = player.pos.clone().addScaledVector(player.up, 1.62);
+      camera.position.copy(eye); torchLight.position.copy(eye); camera.up.copy(player.up);
+      camera.lookAt(eye.clone().add(fwdFlat.clone().applyAxisAngle(right, player.pitch)));
+
+      const capa = Math.max(0, Math.floor(player.pos.length() - RADIO_NUCLEO)), fSup = THREE.MathUtils.clamp(capa / NIVEL_MAR, 0, 1);
+      const elev = player.up.dot(sunDir); currentElevacionSolar = elev;
+      const fDia = THREE.MathUtils.smoothstep(elev, -0.22, 0.28), fAt = Math.max(0, 1 - Math.abs(elev) * 4.5);
+      tempSky.copy(nightSkyColor).lerp(daySkyColor, fDia).lerp(sunsetSkyColor, fAt * 0.65).multiplyScalar(fSup);
+      scene.background.copy(tempSky); scene.fog.color.copy(tempSky); scene.fog.density = ojosAgua ? 0.045 : (0.0045 + (1 - fSup) * 0.025);
+      ambientLight.intensity = (0.14 + 0.48 * fDia) * (0.25 + 0.75 * fSup); sunLight.intensity = (1.35 * fDia) * Math.pow(fSup, 1.8); starMat.opacity = (1 - fDia) * fSup * 0.9;
+      document.getElementById('time-info').textContent = elev > 0.15 ? 'Día' : (elev > -0.15 ? 'Crepúsculo' : 'Noche');
+      renderer.render(scene, camera);
+    }
+    window.addEventListener('resize', () => { camera.aspect = window.innerWidth / window.innerHeight; camera.updateProjectionMatrix(); renderer.setSize(window.innerWidth, window.innerHeight); });
+    animate();
+  </script>
+</body>
+</html>
