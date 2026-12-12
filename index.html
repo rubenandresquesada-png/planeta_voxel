@@ -207,7 +207,7 @@
   <div id="overlay">
     <div class="lobby-card">
       <h1>Planeta Vóxel Supervivencia</h1>
-      <p>Horno de fundición, comida cocinada, cofres compartidos, criaturas con IA radial y multijugador P2P en una esfera vóxel.</p>
+      <p>Planeta gigante por chunks, horno de fundición, comida cocinada, cofres compartidos, criaturas con IA radial y multijugador P2P.</p>
       <div class="net-box">
         <div class="net-row">
           <input type="text" id="player-name-input" placeholder="Tu nombre" maxlength="14" value="Jugador" />
@@ -318,8 +318,16 @@
       playPlayerHurt() { this.playTone('sawtooth', 145, 58, 0.22, 0.18); }
     };
 
-    const RADIO_NUCLEO = 58.0, GRID_RES = 40, HEIGHT = 32, NIVEL_MAR = 17, ATLAS_COLS = 35;
-    const STORAGE_KEY = 'planeta_cubesphere_complete_v1', CHEST_CAPACITY = 12;
+    const RADIO_NUCLEO = 160.0;
+    const GRID_RES = 96;
+    const HEIGHT = 32;
+    const NIVEL_MAR = 17;
+    const ATLAS_COLS = 35;
+    const CHUNK_SIZE = 16;
+    const CHUNKS_PER_SIDE = GRID_RES / CHUNK_SIZE;
+    const RENDER_DIST = 105.0;
+
+    const STORAGE_KEY = 'planeta_cubesphere_giant_v1', CHEST_CAPACITY = 12;
     let craftingOpen = false, chestOpen = false, furnaceOpen = false, chatOpen = false;
     let activeChestKey = null, activeFurnaceKey = null, currentCraftTab = 'tools';
 
@@ -486,9 +494,9 @@
 
     const scene = new THREE.Scene();
     const daySkyColor = new THREE.Color(0x38bdf8), sunsetSkyColor = new THREE.Color(0xf97316), nightSkyColor = new THREE.Color(0x060913);
-    scene.background = daySkyColor.clone(); scene.fog = new THREE.FogExp2(0x38bdf8, 0.0045);
+    scene.background = daySkyColor.clone(); scene.fog = new THREE.FogExp2(0x38bdf8, 0.0055);
 
-    const camera = new THREE.PerspectiveCamera(72, window.innerWidth / window.innerHeight, 0.05, 600);
+    const camera = new THREE.PerspectiveCamera(72, window.innerWidth / window.innerHeight, 0.05, 800);
     scene.add(camera);
     const handPivot = new THREE.Group(); handPivot.position.set(0.36, -0.32, -0.52); camera.add(handPivot);
     const handItemGroup = new THREE.Group(); handPivot.add(handItemGroup);
@@ -610,15 +618,15 @@
 
     const ambientLight = new THREE.AmbientLight(0xffffff, 0.52); scene.add(ambientLight);
     const sunLight = new THREE.DirectionalLight(0xfffbeb, 1.35); scene.add(sunLight);
-    const sunMesh = new THREE.Mesh(new THREE.SphereGeometry(14, 16, 16), new THREE.MeshBasicMaterial({ color: 0xfef08a })); scene.add(sunMesh);
+    const sunMesh = new THREE.Mesh(new THREE.SphereGeometry(18, 16, 16), new THREE.MeshBasicMaterial({ color: 0xfef08a })); scene.add(sunMesh);
     let sunAngle = 0.65;
     const torchLight = new THREE.PointLight(0xffedd5, 2.1, 16, 1.4); scene.add(torchLight);
     let torchOn = true;
 
     const starGeo = new THREE.BufferGeometry(), starVerts = [];
-    for (let i = 0; i < 1400; i++) { const v = new THREE.Vector3(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5).normalize().multiplyScalar(320); starVerts.push(v.x, v.y, v.z); }
+    for (let i = 0; i < 1600; i++) { const v = new THREE.Vector3(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5).normalize().multiplyScalar(520); starVerts.push(v.x, v.y, v.z); }
     starGeo.setAttribute('position', new THREE.Float32BufferAttribute(starVerts, 3));
-    const starMat = new THREE.PointsMaterial({ color: 0xffffff, size: 1.0, transparent: true, opacity: 0 });
+    const starMat = new THREE.PointsMaterial({ color: 0xffffff, size: 1.2, transparent: true, opacity: 0 });
     scene.add(new THREE.Points(starGeo, starMat));
 
     const CARAS_BASES = [
@@ -842,11 +850,15 @@
     }
 
     function ruidoCueva3D(p) {
-      const f1 = 0.14, f2 = 0.27;
+      const f1 = 0.13, f2 = 0.26;
       return Math.sin(p.x * f1) * Math.cos(p.y * f1) + Math.sin(p.y * f1) * Math.cos(p.z * f1) + Math.sin(p.z * f1) * Math.cos(p.x * f1) + Math.cos(p.x * f2 + 1.3) * Math.sin(p.z * f2 - 0.7) * 0.55;
     }
     function ruidoMineral3D(p, f, o) { return Math.sin(p.x * f + o) * Math.cos(p.y * f - o) * Math.sin(p.z * f + o * 0.5); }
-    function alturaTerrenoEnDir(d) { return Math.floor(NIVEL_MAR + 0.8 + Math.sin(d.x * 4.5) * Math.cos(d.z * 4.5) * 4.2 + Math.sin(d.y * 6.5 + d.x * 3.0) * 2.4); }
+    function alturaTerrenoEnDir(d) {
+      const cont = Math.sin(d.x * 5.2) * Math.cos(d.z * 5.2) * 4.5;
+      const col = Math.sin(d.y * 8.0 + d.x * 4.0) * 2.5;
+      return Math.floor(NIVEL_MAR + 0.9 + cont + col);
+    }
     function hashCoord(c, x, z) { const n = Math.sin(c * 127.1 + x * 311.7 + z * 74.7) * 43758.5453; return n - Math.floor(n); }
 
     let world = [], modificaciones = {};
@@ -855,7 +867,7 @@
         if (y === 0) return 3;
         const p = proyectarAEsfera(c, x + 0.5, y + 0.5, z + 0.5), h = alturaTerrenoEnDir(p.clone().normalize());
         if (y > h) return y <= NIVEL_MAR ? 8 : 0;
-        if (ruidoCueva3D(p) > (y >= h - 1 ? 1.55 : 1.20) && !(h <= NIVEL_MAR && y >= h - 2)) return 0;
+        if (ruidoCueva3D(p) > (y >= h - 1 ? 1.58 : 1.22) && !(h <= NIVEL_MAR && y >= h - 2)) return 0;
         if (y === h) return y <= NIVEL_MAR + 1 ? 11 : 1;
         if (y >= h - 3) return 2;
         if (y <= 5 && ruidoMineral3D(p, 0.65, 4.2) > 0.42) return 7;
@@ -864,7 +876,7 @@
         return 4;
       }))));
       for (let c = 0; c < 6; c++) for (let x = 2; x < GRID_RES - 2; x += 2) for (let z = 2; z < GRID_RES - 2; z += 2) {
-        if (hashCoord(c, x, z) > 0.16) continue;
+        if (hashCoord(c, x, z) > 0.14) continue;
         let yS = -1; for (let y = HEIGHT - 7; y > NIVEL_MAR + 1; y--) if (world[c][x][y][z] === 1 && world[c][x][y + 1][z] === 0) { yS = y; break; }
         if (yS === -1) continue;
         const alt = 3 + Math.floor(hashCoord(c + 9, x, z) * 2);
@@ -888,7 +900,9 @@
 
     const opaqueMaterial = new THREE.MeshLambertMaterial({ map: atlasTex, vertexColors: true });
     const waterMaterial = new THREE.MeshLambertMaterial({ map: atlasTex, vertexColors: true, transparent: true, opacity: 0.72, depthWrite: false, side: THREE.DoubleSide });
-    const opaqueMeshes = new Array(6).fill(null), waterMeshes = new Array(6).fill(null);
+
+    const chunks = new Map();
+    let activeOpaqueMeshes = [];
 
     function obtenerUVCelda(t, d) { return t === 1 ? (d === 'TOP' ? 0 : (d === 'BOTTOM' ? 2 : 1)) : (t === 15 ? 24 : t); }
     function obtenerBloqueGlobal(c, x, y, z) {
@@ -898,12 +912,35 @@
       return world[v.cara][v.gx][y][v.gz];
     }
 
-    function reconstruirCara(cara) {
-      if (opaqueMeshes[cara]) { scene.remove(opaqueMeshes[cara]); opaqueMeshes[cara].geometry.dispose(); }
-      if (waterMeshes[cara]) { scene.remove(waterMeshes[cara]); waterMeshes[cara].geometry.dispose(); }
+    function inicializarChunks() {
+      chunks.forEach(ch => {
+        if (ch.opMesh) { scene.remove(ch.opMesh); ch.opMesh.geometry.dispose(); }
+        if (ch.waMesh) { scene.remove(ch.waMesh); ch.waMesh.geometry.dispose(); }
+      });
+      chunks.clear();
+      activeOpaqueMeshes = [];
+
+      for (let cara = 0; cara < 6; cara++) {
+        for (let cx = 0; cx < CHUNKS_PER_SIDE; cx++) {
+          for (let cz = 0; cz < CHUNKS_PER_SIDE; cz++) {
+            const center = proyectarAEsfera(cara, (cx + 0.5) * CHUNK_SIZE, NIVEL_MAR, (cz + 0.5) * CHUNK_SIZE);
+            chunks.set(`${cara},${cx},${cz}`, {
+              cara, cx, cz, center, opMesh: null, waMesh: null, dirty: true
+            });
+          }
+        }
+      }
+    }
+
+    function construirMallaChunk(ch) {
+      if (ch.opMesh) { scene.remove(ch.opMesh); ch.opMesh.geometry.dispose(); ch.opMesh = null; }
+      if (ch.waMesh) { scene.remove(ch.waMesh); ch.waMesh.geometry.dispose(); ch.waMesh = null; }
+
       const opPos = [], opUv = [], opCol = [], opIdx = [], waPos = [], waUv = [], waCol = [], waIdx = [];
       let opV = 0, waV = 0;
-      const data = world[cara], step = 1.0 / ATLAS_COLS, pad = 0.0012;
+      const cara = ch.cara, data = world[cara], step = 1.0 / ATLAS_COLS, pad = 0.0012;
+      const x0 = ch.cx * CHUNK_SIZE, z0 = ch.cz * CHUNK_SIZE;
+
       const pushQ = (isW, p0, p1, p2, p3, cel, br, fc) => {
         const pA = isW ? waPos : opPos, uA = isW ? waUv : opUv, cA = isW ? waCol : opCol, iA = isW ? waIdx : opIdx, vB = isW ? waV : opV;
         pA.push(p0.x,p0.y,p0.z,p1.x,p1.y,p1.z,p2.x,p2.y,p2.z,p3.x,p3.y,p3.z);
@@ -912,28 +949,73 @@
         iA.push(vB, vB + 1, vB + 2, vB, vB + 2, vB + 3);
         if (isW) waV += 4; else opV += 4;
       };
-      for (let x = 0; x < GRID_RES; x++) for (let y = 0; y < HEIGHT; y++) {
-        const br = 0.16 + 0.84 * Math.pow(THREE.MathUtils.clamp(y / NIVEL_MAR, 0, 1), 1.35);
-        for (let z = 0; z < GRID_RES; z++) {
-          const t = data[x][y][z]; if ([0,14,16,17,18].includes(t)) continue;
-          const isW = t === 8, yT = (isW && obtenerBloqueGlobal(cara, x, y + 1, z) === 0) ? y + 0.88 : y + 1;
-          const c010 = proyectarAEsfera(cara,x,yT,z), c110 = proyectarAEsfera(cara,x+1,yT,z), c111 = proyectarAEsfera(cara,x+1,yT,z+1), c011 = proyectarAEsfera(cara,x,yT,z+1);
-          const c000 = proyectarAEsfera(cara,x,y,z), c100 = proyectarAEsfera(cara,x+1,y,z), c101 = proyectarAEsfera(cara,x+1,y,z+1), c001 = proyectarAEsfera(cara,x,y,z+1);
-          const vis = v => isW ? [0,14,16,17,18].includes(v) : [0,8,14,16,17,18].includes(v);
-          if (vis(obtenerBloqueGlobal(cara,x,y+1,z))) pushQ(isW,c011,c111,c110,c010,obtenerUVCelda(t,'TOP'),br,1.0);
-          if (vis(obtenerBloqueGlobal(cara,x,y-1,z))) pushQ(isW,c000,c100,c101,c001,obtenerUVCelda(t,'BOTTOM'),br,0.55);
-          if (vis(obtenerBloqueGlobal(cara,x+1,y,z))) pushQ(isW,c111,c101,c100,c110,obtenerUVCelda(t,'SIDE'),br,0.82);
-          if (vis(obtenerBloqueGlobal(cara,x-1,y,z))) pushQ(isW,c010,c000,c001,c011,obtenerUVCelda(t,'SIDE'),br,0.82);
-          if (vis(obtenerBloqueGlobal(cara,x,y,z+1))) pushQ(isW,c011,c001,c101,c111,obtenerUVCelda(t,'SIDE'),br,0.72);
-          if (vis(obtenerBloqueGlobal(cara,x,y,z-1))) pushQ(isW,c110,c100,c000,c010,obtenerUVCelda(t,'SIDE'),br,0.72);
+
+      for (let x = x0; x < x0 + CHUNK_SIZE; x++) {
+        for (let y = 0; y < HEIGHT; y++) {
+          const br = 0.16 + 0.84 * Math.pow(THREE.MathUtils.clamp(y / NIVEL_MAR, 0, 1), 1.35);
+          for (let z = z0; z < z0 + CHUNK_SIZE; z++) {
+            const t = data[x][y][z]; if ([0,14,16,17,18].includes(t)) continue;
+            const isW = t === 8, yT = (isW && obtenerBloqueGlobal(cara, x, y + 1, z) === 0) ? y + 0.88 : y + 1;
+            const c010 = proyectarAEsfera(cara,x,yT,z), c110 = proyectarAEsfera(cara,x+1,yT,z), c111 = proyectarAEsfera(cara,x+1,yT,z+1), c011 = proyectarAEsfera(cara,x,yT,z+1);
+            const c000 = proyectarAEsfera(cara,x,y,z), c100 = proyectarAEsfera(cara,x+1,y,z), c101 = proyectarAEsfera(cara,x+1,y,z+1), c001 = proyectarAEsfera(cara,x,y,z+1);
+            const vis = v => isW ? [0,14,16,17,18].includes(v) : [0,8,14,16,17,18].includes(v);
+            if (vis(obtenerBloqueGlobal(cara,x,y+1,z))) pushQ(isW,c011,c111,c110,c010,obtenerUVCelda(t,'TOP'),br,1.0);
+            if (vis(obtenerBloqueGlobal(cara,x,y-1,z))) pushQ(isW,c000,c100,c101,c001,obtenerUVCelda(t,'BOTTOM'),br,0.55);
+            if (vis(obtenerBloqueGlobal(cara,x+1,y,z))) pushQ(isW,c111,c101,c100,c110,obtenerUVCelda(t,'SIDE'),br,0.82);
+            if (vis(obtenerBloqueGlobal(cara,x-1,y,z))) pushQ(isW,c010,c000,c001,c011,obtenerUVCelda(t,'SIDE'),br,0.82);
+            if (vis(obtenerBloqueGlobal(cara,x,y,z+1))) pushQ(isW,c011,c001,c101,c111,obtenerUVCelda(t,'SIDE'),br,0.72);
+            if (vis(obtenerBloqueGlobal(cara,x,y,z-1))) pushQ(isW,c110,c100,c000,c010,obtenerUVCelda(t,'SIDE'),br,0.72);
+          }
         }
       }
-      const opG = new THREE.BufferGeometry(); opG.setAttribute('position',new THREE.Float32BufferAttribute(opPos,3)); opG.setAttribute('uv',new THREE.Float32BufferAttribute(opUv,2)); opG.setAttribute('color',new THREE.Float32BufferAttribute(opCol,3)); opG.setIndex(opIdx); opG.computeVertexNormals();
-      const opM = new THREE.Mesh(opG, opaqueMaterial); scene.add(opM); opaqueMeshes[cara] = opM;
+
+      if (opV > 0) {
+        const opG = new THREE.BufferGeometry();
+        opG.setAttribute('position', new THREE.Float32BufferAttribute(opPos, 3));
+        opG.setAttribute('uv', new THREE.Float32BufferAttribute(opUv, 2));
+        opG.setAttribute('color', new THREE.Float32BufferAttribute(opCol, 3));
+        opG.setIndex(opIdx); opG.computeVertexNormals();
+        ch.opMesh = new THREE.Mesh(opG, opaqueMaterial);
+        scene.add(ch.opMesh);
+      }
       if (waV > 0) {
-        const waG = new THREE.BufferGeometry(); waG.setAttribute('position',new THREE.Float32BufferAttribute(waPos,3)); waG.setAttribute('uv',new THREE.Float32BufferAttribute(waUv,2)); waG.setAttribute('color',new THREE.Float32BufferAttribute(waCol,3)); waG.setIndex(waIdx); waG.computeVertexNormals();
-        const waM = new THREE.Mesh(waG, waterMaterial); waM.renderOrder = 1; scene.add(waM); waterMeshes[cara] = waM;
-      } else waterMeshes[cara] = null;
+        const waG = new THREE.BufferGeometry();
+        waG.setAttribute('position', new THREE.Float32BufferAttribute(waPos, 3));
+        waG.setAttribute('uv', new THREE.Float32BufferAttribute(waUv, 2));
+        waG.setAttribute('color', new THREE.Float32BufferAttribute(waCol, 3));
+        waG.setIndex(waIdx); waG.computeVertexNormals();
+        ch.waMesh = new THREE.Mesh(waG, waterMaterial);
+        ch.waMesh.renderOrder = 1;
+        scene.add(ch.waMesh);
+      }
+      ch.dirty = false;
+    }
+
+    function marcarChunkSucioEnCoord(cara, gx, gz) {
+      const cx = Math.floor(gx / CHUNK_SIZE);
+      const cz = Math.floor(gz / CHUNK_SIZE);
+      const ch = chunks.get(`${cara},${cx},${cz}`);
+      if (ch) ch.dirty = true;
+    }
+
+    function actualizarChunksVisibles(maxBuildsPerFrame = 3) {
+      activeOpaqueMeshes.length = 0;
+      let builtCount = 0;
+      chunks.forEach(ch => {
+        const dist = ch.center.distanceTo(player.pos);
+        const visible = dist <= RENDER_DIST;
+        if (visible) {
+          if (ch.dirty && builtCount < maxBuildsPerFrame) {
+            construirMallaChunk(ch);
+            builtCount++;
+          }
+          if (ch.opMesh) { ch.opMesh.visible = true; activeOpaqueMeshes.push(ch.opMesh); }
+          if (ch.waMesh) ch.waMesh.visible = true;
+        } else {
+          if (ch.opMesh) ch.opMesh.visible = false;
+          if (ch.waMesh) ch.waMesh.visible = false;
+        }
+      });
     }
 
     const mobsGroup = new THREE.Group(); scene.add(mobsGroup); const mobs = [];
@@ -952,17 +1034,25 @@
       }
       const hb = new THREE.Mesh(new THREE.BoxGeometry(0.95,1.0,1.1), new THREE.MeshBasicMaterial({visible:false})); hb.position.y = 0.5; root.add(hb);
       const up = pos3D.clone().normalize(), fwd = new THREE.Vector3(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5).cross(up).normalize();
-      const mob = { type, mesh:root, legs, body, pos:pos3D.clone(), up, forward:fwd, velRadial:0, knockback:new THREE.Vector3(), onGround:false, hp:type==='sheep'?3:5, hurtTimer:0, fleeTimer:0, aiTimer:2, soundTimer:4, walkPhase:0 };
+      const mob = { type, mesh:root, legs, body, pos:pos3D.clone(), up, forward:fwd, velRadial:0, knockback:new THREE.Vector3(), onGround:false, hp:type==='sheep'?3:5, hurtTimer:0, fleeTimer:0, aiTimer:1.5, soundTimer:4, walkPhase:0 };
       root.userData.mobRef = mob; mobsGroup.add(root); mobs.push(mob);
     }
 
     function poblarPlanetaConCriaturas() {
       while (mobsGroup.children.length > 0) mobsGroup.remove(mobsGroup.children[0]); mobs.length = 0;
-      for (let c = 0; c < 6; c++) for (let i = 0; i < 12; i++) {
-        const gx = 4 + Math.floor(Math.random() * (GRID_RES - 8)), gz = 4 + Math.floor(Math.random() * (GRID_RES - 8));
-        for (let y = HEIGHT - 3; y > NIVEL_MAR + 1; y--) if (world[c][gx][y][gz] === 1 && world[c][gx][y+1][gz] === 0) {
-          if (mobs.length < 15) spawnearCriatura(mobs.filter(m => m.type === 'sheep').length < 9 ? 'sheep' : 'slime', proyectarAEsfera(c, gx + 0.5, y + 1.05, gz + 0.5));
-          break;
+      for (let c = 0; c < 6; c++) {
+        let spawnedOnFace = 0;
+        for (let i = 0; i < 40 && spawnedOnFace < 6; i++) {
+          const gx = 6 + Math.floor(Math.random() * (GRID_RES - 12));
+          const gz = 6 + Math.floor(Math.random() * (GRID_RES - 12));
+          for (let y = HEIGHT - 3; y > NIVEL_MAR + 1; y--) {
+            if (world[c][gx][y][gz] === 1 && world[c][gx][y+1][gz] === 0 && world[c][gx][y+2][gz] === 0) {
+              const tipo = (spawnedOnFace % 3 === 2) ? 'slime' : 'sheep';
+              spawnearCriatura(tipo, proyectarAEsfera(c, gx + 0.5, y + 1.02, gz + 0.5));
+              spawnedOnFace++;
+              break;
+            }
+          }
         }
       }
     }
@@ -988,6 +1078,31 @@
     const DEFAULT_SPAWN = new THREE.Vector3(0, RADIO_NUCLEO + NIVEL_MAR + 8, 0);
     const player = { name:'Jugador', pos:DEFAULT_SPAWN.clone(), spawnPoint:DEFAULT_SPAWN.clone(), up:new THREE.Vector3(0,1,0), forward:new THREE.Vector3(0,0,-1), pitch:0, velRadial:0, onGround:false, wasInWater:false, hp:10, maxHp:10, invulnTimer:0, regenTimer:0, radius:0.26, height:1.70 };
 
+    const TURN_ICE_SERVERS = [
+      { urls: 'stun:stun.l.google.com:19302' },
+      { urls: 'stun:stun.relay.metered.ca:80' },
+      {
+        urls: 'turn:global.relay.metered.ca:80',
+        username: '9634cc02554b38bb1d89b792',
+        credential: 'W4y/38vaa7MwRUoT'
+      },
+      {
+        urls: 'turn:global.relay.metered.ca:80?transport=tcp',
+        username: '9634cc02554b38bb1d89b792',
+        credential: 'W4y/38vaa7MwRUoT'
+      },
+      {
+        urls: 'turn:global.relay.metered.ca:443',
+        username: '9634cc02554b38bb1d89b792',
+        credential: 'W4y/38vaa7MwRUoT'
+      },
+      {
+        urls: 'turns:global.relay.metered.ca:443?transport=tcp',
+        username: '9634cc02554b38bb1d89b792',
+        credential: 'W4y/38vaa7MwRUoT'
+      }
+    ];
+
     const Net = {
       peer:null, role:'solo', hostConn:null, clients:new Map(), syncTimer:0,
       actualizarBadge() {
@@ -1008,7 +1123,7 @@
         if (msg.type === 'welcome' && this.role === 'client') {
           modificaciones = msg.modificaciones || {}; chestData = msg.chestData || {}; furnaceData = msg.furnaceData || {}; sunAngle = msg.sunAngle || 0.65;
           generarMundoBase(); aplicarModificacionesAlMundo();
-          for (let c = 0; c < 6; c++) reconstruirCara(c);
+          inicializarChunks(); actualizarChunksVisibles(40);
           reconstruirAntorchas(); reconstruirCamas(); reconstruirCofres(); reconstruirHornos();
           agregarMensajeChat('', 'Sincronizado con el planeta del anfitrión', true);
         } else if (msg.type === 'chat') {
@@ -1023,7 +1138,8 @@
         } else if (msg.type === 'block') {
           world[msg.cara][msg.gx][msg.gy][msg.gz] = msg.id; modificaciones[`${msg.cara},${msg.gx},${msg.gy},${msg.gz}`] = msg.id;
           if (msg.id === 0) { delete chestData[`${msg.cara},${msg.gx},${msg.gy},${msg.gz}`]; delete furnaceData[`${msg.cara},${msg.gx},${msg.gy},${msg.gz}`]; }
-          reconstruirAntorchas(); reconstruirCamas(); reconstruirCofres(); reconstruirHornos(); reconstruirCara(msg.cara);
+          reconstruirAntorchas(); reconstruirCamas(); reconstruirCofres(); reconstruirHornos();
+          marcarChunkSucioEnCoord(msg.cara, msg.gx, msg.gz);
           if (this.role === 'host') { guardarEnLocalStorage(true); this.broadcast(msg, sid); }
         } else if (msg.type === 'pos') {
           let rp = remotePlayers.get(msg.id);
@@ -1037,22 +1153,29 @@
           }
           if (this.role === 'host') this.broadcast(msg, sid);
         } else if (msg.type === 'sleep_sync') {
-          sunAngle = msg.sunAngle;
-          agregarMensajeChat('', `${msg.name} durmió: ¡Amanecer!`, true);
+          sunAngle = msg.sunAngle; agregarMensajeChat('', `${msg.name} durmió: ¡Amanecer!`, true);
           if (this.role === 'host') this.broadcast(msg, sid);
         } else if (msg.type === 'mobs_sync' && this.role === 'client') {
           while (mobs.length < msg.list.length) spawnearCriatura(msg.list[mobs.length].t, new THREE.Vector3().fromArray(msg.list[mobs.length].p));
           while (mobs.length > msg.list.length) mobsGroup.remove(mobs.pop().mesh);
           msg.list.forEach((it, idx) => {
-            const m = mobs[idx];
-            m.pos.fromArray(it.p);
-            m.up.fromArray(it.u);
-            m.forward.fromArray(it.f);
-            m.mesh.position.copy(m.pos);
+            const m = mobs[idx]; m.pos.fromArray(it.p); m.up.fromArray(it.u); m.forward.fromArray(it.f); m.mesh.position.copy(m.pos);
             const bY = m.up.clone(), bZ = m.forward.clone().negate(), bX = new THREE.Vector3().crossVectors(bY, bZ).normalize();
             m.mesh.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(bX, bY, bZ));
           });
         }
+      },
+      crearPeerConTurn(idOrUndefined) {
+        if (this.peer && !this.peer.destroyed) {
+          try { this.peer.destroy(); } catch (_) {}
+        }
+        return new Peer(idOrUndefined, {
+          debug: 1,
+          config: {
+            iceServers: TURN_ICE_SERVERS,
+            iceTransportPolicy: 'all'
+          }
+        });
       },
       crearSala() {
         if (typeof Peer === 'undefined') {
@@ -1061,20 +1184,13 @@
         }
         player.name = document.getElementById('player-name-input').value.trim() || 'Host';
         const roomId = 'PLANETA-' + Math.floor(1000 + Math.random() * 9000);
-        const peerOpts = {
-          config: {
-            iceServers: [
-              { urls: 'stun:stun.l.google.com:19302' },
-              { urls: 'stun:stun1.l.google.com:19302' }
-            ]
-          }
-        };
-        this.peer = new Peer(roomId, peerOpts);
+        document.getElementById('net-status-text').textContent = 'Creando sala...';
+        this.peer = this.crearPeerConTurn(roomId);
         this.peer.on('open', id => {
           this.role = 'host';
           document.getElementById('host-info-row').style.display = 'block';
           document.getElementById('room-code-display').textContent = id;
-          document.getElementById('net-status-text').textContent = 'Sala activa';
+          document.getElementById('net-status-text').textContent = 'Sala activa con TURN';
           this.actualizarBadge();
         });
         this.peer.on('connection', conn => {
@@ -1082,6 +1198,17 @@
             this.clients.set(conn.peer, conn);
             this.actualizarBadge();
             conn.send({ type: 'welcome', modificaciones, chestData, furnaceData, sunAngle });
+            conn.send({
+              type: 'pos',
+              id: this.peer.id,
+              name: player.name,
+              pos: player.pos.toArray(),
+              up: player.up.toArray(),
+              forward: player.forward.toArray(),
+              moving: false,
+              swinging: false,
+              equippedId: obtenerIdEquipadoActivo()
+            });
           });
           conn.on('data', d => this.procesarMensaje(conn.peer, d));
           conn.on('close', () => {
@@ -1090,9 +1217,12 @@
             if (rp) { remotePlayersGroup.remove(rp.root); remotePlayers.delete(conn.peer); }
             this.actualizarBadge();
           });
+          conn.on('error', err => {
+            document.getElementById('net-status-text').textContent = 'Error conexión cliente: ' + (err?.type || err);
+          });
         });
         this.peer.on('error', err => {
-          document.getElementById('net-status-text').textContent = 'Error Host: ' + err.type;
+          document.getElementById('net-status-text').textContent = 'Error Host: ' + (err?.type || err);
         });
       },
       unirseSala(code) {
@@ -1104,33 +1234,36 @@
         }
         player.name = document.getElementById('player-name-input').value.trim() || 'Invitado';
         document.getElementById('net-status-text').textContent = 'Conectando a ' + cleanCode + '...';
-        const peerOpts = {
-          config: {
-            iceServers: [
-              { urls: 'stun:stun.l.google.com:19302' },
-              { urls: 'stun:stun1.l.google.com:19302' }
-            ]
-          }
-        };
-        this.peer = new Peer(peerOpts);
+        this.peer = this.crearPeerConTurn(undefined);
         this.peer.on('open', () => {
           this.role = 'client';
-          const conn = this.peer.connect(cleanCode);
+          const conn = this.peer.connect(cleanCode, { reliable: true });
           this.hostConn = conn;
+          const timer = setTimeout(() => {
+            if (!conn.open) {
+              document.getElementById('net-status-text').textContent = 'Tiempo agotado al conectar a ' + cleanCode + ' (revisá firewall/NAT)';
+            }
+          }, 12000);
           conn.on('open', () => {
+            clearTimeout(timer);
             document.getElementById('net-status-text').textContent = 'Conectado a ' + cleanCode;
             this.actualizarBadge();
           });
           conn.on('data', d => this.procesarMensaje(conn.peer, d));
           conn.on('close', () => {
+            clearTimeout(timer);
             this.role = 'solo';
             this.hostConn = null;
             document.getElementById('net-status-text').textContent = 'Desconectado del host';
             this.actualizarBadge();
           });
+          conn.on('error', err => {
+            clearTimeout(timer);
+            document.getElementById('net-status-text').textContent = 'Error de enlace: ' + (err?.type || err);
+          });
         });
         this.peer.on('error', err => {
-          document.getElementById('net-status-text').textContent = 'Error al unir: ' + err.type;
+          document.getElementById('net-status-text').textContent = 'Error al unir: ' + (err?.type || err);
         });
       }
     };
@@ -1280,7 +1413,7 @@
     }
 
     function serializarEstado() {
-      return { version:13, sunAngle, inventory, hotbarSlots, chestData, furnaceData, modificaciones, player:{ pos:player.pos.toArray(), spawnPoint:player.spawnPoint.toArray(), up:player.up.toArray(), forward:player.forward.toArray(), pitch:player.pitch, hp:player.hp } };
+      return { version:14, sunAngle, inventory, hotbarSlots, chestData, furnaceData, modificaciones, player:{ pos:player.pos.toArray(), spawnPoint:player.spawnPoint.toArray(), up:player.up.toArray(), forward:player.forward.toArray(), pitch:player.pitch, hp:player.hp } };
     }
     function guardarEnLocalStorage(sil = false) {
       if (Net.role === 'client') return;
@@ -1295,16 +1428,17 @@
       if (d.player) { player.pos.fromArray(d.player.pos); if (d.player.spawnPoint) player.spawnPoint.fromArray(d.player.spawnPoint); player.up.fromArray(d.player.up); player.forward.fromArray(d.player.forward); player.pitch = d.player.pitch || 0; if (typeof d.player.hp === 'number') player.hp = d.player.hp; }
       actualizarUIHearts(player.hp, player.maxHp); actualizarUIInventario();
       generarMundoBase(); aplicarModificacionesAlMundo();
-      for (let c = 0; c < 6; c++) reconstruirCara(c);
+      inicializarChunks(); actualizarChunksVisibles(40);
       reconstruirAntorchas(); reconstruirCamas(); reconstruirCofres(); reconstruirHornos(); poblarPlanetaConCriaturas();
     }
 
     generarMundoBase();
+    inicializarChunks();
     try {
       const prev = localStorage.getItem(STORAGE_KEY);
       if (prev) cargarDesdeObjeto(JSON.parse(prev));
-      else { for (let c = 0; c < 6; c++) reconstruirCara(c); reconstruirAntorchas(); reconstruirCamas(); reconstruirCofres(); reconstruirHornos(); poblarPlanetaConCriaturas(); }
-    } catch (e) { for (let c = 0; c < 6; c++) reconstruirCara(c); }
+      else { actualizarChunksVisibles(40); reconstruirAntorchas(); reconstruirCamas(); reconstruirCofres(); reconstruirHornos(); poblarPlanetaConCriaturas(); }
+    } catch (e) { actualizarChunksVisibles(40); poblarPlanetaConCriaturas(); }
     actualizarUIHearts(player.hp, player.maxHp); actualizarUIInventario();
 
     const craftingModal = document.getElementById('crafting-modal'), recipeListEl = document.getElementById('recipe-list'), bagGridEl = document.getElementById('bag-grid');
@@ -1354,7 +1488,7 @@
 
     document.getElementById('btn-export').addEventListener('click', () => {
       const b = new Blob([JSON.stringify(serializarEstado(), null, 2)], { type:'application/json' }), u = URL.createObjectURL(b), a = document.createElement('a');
-      a.href = u; a.download = 'planeta-completo.json'; a.click(); URL.revokeObjectURL(u);
+      a.href = u; a.download = 'planeta-gigante.json'; a.click(); URL.revokeObjectURL(u);
     });
     const fileInput = document.getElementById('file-input');
     document.getElementById('btn-import').addEventListener('click', () => fileInput.click());
@@ -1368,7 +1502,7 @@
       hotbarSlots = [18, 33, 14, 17, 16, 2, 4, 9, 12]; selectedSlotIdx = 0;
       player.pos.copy(DEFAULT_SPAWN); player.spawnPoint.copy(DEFAULT_SPAWN); player.hp = player.maxHp;
       actualizarUIHearts(player.hp, player.maxHp); actualizarUIInventario(); generarMundoBase();
-      for (let c = 0; c < 6; c++) reconstruirCara(c);
+      inicializarChunks(); actualizarChunksVisibles(40);
       reconstruirAntorchas(); reconstruirCamas(); reconstruirCofres(); reconstruirHornos(); poblarPlanetaConCriaturas();
       mostrarAviso('Planeta reiniciado');
     });
@@ -1427,6 +1561,19 @@
     let isMining = false, miningKey = '', miningProgress = 0, swingAnim = 0, hitSoundPlayed = false;
     function resetMinado() { isMining = false; miningKey = ''; miningProgress = 0; hitSoundPlayed = false; mineBarWrap.style.display = 'none'; crackHighlightMesh.visible = false; }
 
+    function marcarVecinosChunkSucios(cara, gx, gy, gz) {
+      marcarChunkSucioEnCoord(cara, gx, gz);
+      if (gx % CHUNK_SIZE === 0 && gx > 0) marcarChunkSucioEnCoord(cara, gx - 1, gz);
+      if (gx % CHUNK_SIZE === CHUNK_SIZE - 1 && gx < GRID_RES - 1) marcarChunkSucioEnCoord(cara, gx + 1, gz);
+      if (gz % CHUNK_SIZE === 0 && gz > 0) marcarChunkSucioEnCoord(cara, gx, gz - 1);
+      if (gz % CHUNK_SIZE === CHUNK_SIZE - 1 && gz < GRID_RES - 1) marcarChunkSucioEnCoord(cara, gx, gz + 1);
+
+      if (gx === 0) { const v = puntoACoordLogica(proyectarAEsfera(cara, -0.5, gy + 0.5, gz + 0.5)); marcarChunkSucioEnCoord(v.cara, v.gx, v.gz); }
+      if (gx === GRID_RES - 1) { const v = puntoACoordLogica(proyectarAEsfera(cara, GRID_RES + 0.5, gy + 0.5, gz + 0.5)); marcarChunkSucioEnCoord(v.cara, v.gx, v.gz); }
+      if (gz === 0) { const v = puntoACoordLogica(proyectarAEsfera(cara, gx + 0.5, gy + 0.5, -0.5)); marcarChunkSucioEnCoord(v.cara, v.gx, v.gz); }
+      if (gz === GRID_RES - 1) { const v = puntoACoordLogica(proyectarAEsfera(cara, gx + 0.5, gy + 0.5, GRID_RES + 0.5)); marcarChunkSucioEnCoord(v.cara, v.gx, v.gz); }
+    }
+
     function romperBloqueConfirmado(cara, gx, gy, gz, bAct) {
       SoundEngine.playBreak((BLOCK_STATS[bAct] || { toolType:'stone' }).toolType);
       const centro = proyectarAEsfera(cara, gx + 0.5, gy + 0.5, gz + 0.5);
@@ -1436,14 +1583,7 @@
       else if (bAct === 18) { const f = furnaceData[key]; if (f) [f.inItem, f.fuelItem, f.outItem].forEach(sl => { if (sl) for (let q = 0; q < sl.count; q++) soltarItemEnMundo(centro, sl.id); }); delete furnaceData[key]; }
       world[cara][gx][gy][gz] = 0; modificaciones[key] = 0; Net.enviarCambioBloque(cara, gx, gy, gz, 0);
       if (bAct === 14) reconstruirAntorchas(); else if (bAct === 16) reconstruirCamas(); else if (bAct === 17) reconstruirCofres(); else if (bAct === 18) reconstruirHornos();
-      else {
-        const s = new Set([cara]);
-        if (gx === 0) s.add(puntoACoordLogica(proyectarAEsfera(cara, -0.5, gy + 0.5, gz + 0.5)).cara);
-        if (gx === GRID_RES - 1) s.add(puntoACoordLogica(proyectarAEsfera(cara, GRID_RES + 0.5, gy + 0.5, gz + 0.5)).cara);
-        if (gz === 0) s.add(puntoACoordLogica(proyectarAEsfera(cara, gx + 0.5, gy + 0.5, -0.5)).cara);
-        if (gz === GRID_RES - 1) s.add(puntoACoordLogica(proyectarAEsfera(cara, gx + 0.5, gy + 0.5, GRID_RES + 0.5)).cara);
-        s.forEach(c => reconstruirCara(c));
-      }
+      else marcarVecinosChunkSucios(cara, gx, gy, gz);
       guardarEnLocalStorage(true);
     }
 
@@ -1473,7 +1613,7 @@
         if (bH.length > 0 && bH[0].distance < 5.5) { let o = bH[0].object; while (o && !o.userData.bedCoord) o = o.parent; if (o?.userData.bedCoord) { dormirEnCama(o.userData.bedCoord, currentElevacionSolar); return; } }
         if (comerAlimentoActivo()) return;
 
-        const hits = raycaster.intersectObjects([...opaqueMeshes, ...chestsGroup.children, ...furnacesGroup.children], true);
+        const hits = raycaster.intersectObjects([...activeOpaqueMeshes, ...chestsGroup.children, ...furnacesGroup.children], true);
         if (hits.length > 0 && hits[0].distance < 7.0) {
           const hit = hits[0], nrm = hit.face.normal.clone().transformDirection(hit.object.matrixWorld);
           const { cara, gx, gy, gz } = puntoACoordLogica(hit.point.clone().addScaledVector(nrm, 0.25));
@@ -1487,14 +1627,7 @@
             else if (sId === 16) { reconstruirCamas(); player.spawnPoint.copy(proyectarAEsfera(cara, gx + 0.5, gy + 1.15, gz + 0.5)); mostrarAviso('Cama colocada'); }
             else if (sId === 17) { chestData[key] = []; reconstruirCofres(); Net.enviarEstadoCofre(key); mostrarAviso('Cofre colocado'); }
             else if (sId === 18) { furnaceData[key] = { inItem:null, fuelItem:null, outItem:null, burnLeft:0, progress:0 }; reconstruirHornos(); Net.enviarEstadoHorno(key); mostrarAviso('Horno colocado'); }
-            else {
-              const s = new Set([cara]);
-              if (gx === 0) s.add(puntoACoordLogica(proyectarAEsfera(cara, -0.5, gy + 0.5, gz + 0.5)).cara);
-              if (gx === GRID_RES - 1) s.add(puntoACoordLogica(proyectarAEsfera(cara, GRID_RES + 0.5, gy + 0.5, gz + 0.5)).cara);
-              if (gz === 0) s.add(puntoACoordLogica(proyectarAEsfera(cara, gx + 0.5, gy + 0.5, -0.5)).cara);
-              if (gz === GRID_RES - 1) s.add(puntoACoordLogica(proyectarAEsfera(cara, gx + 0.5, gy + 0.5, GRID_RES + 0.5)).cara);
-              s.forEach(c => reconstruirCara(c));
-            }
+            else marcarVecinosChunkSucios(cara, gx, gy, gz);
             guardarEnLocalStorage(true);
           }
         }
@@ -1509,48 +1642,110 @@
     function animate() {
       requestAnimationFrame(animate);
       const dt = Math.min(clock.getDelta(), 0.05);
+
+      actualizarChunksVisibles(3);
+
       if (player.invulnTimer > 0) player.invulnTimer = Math.max(0, player.invulnTimer - dt);
       if (player.hp < player.maxHp) { player.regenTimer -= dt; if (player.regenTimer <= 0) { player.hp = Math.min(player.maxHp, player.hp + 1); player.regenTimer = 3.5; actualizarUIHearts(player.hp, player.maxHp); } }
 
       sunAngle = (sunAngle + ((!chatOpen && keys['KeyT']) ? 0.65 : 0.035) * dt) % (Math.PI * 2);
       const sunDir = new THREE.Vector3(Math.cos(sunAngle), Math.sin(sunAngle) * 0.85, Math.sin(sunAngle) * 0.52).normalize();
-      sunLight.position.copy(sunDir).multiplyScalar(220); sunMesh.position.copy(sunDir).multiplyScalar(280);
+      sunLight.position.copy(sunDir).multiplyScalar(380); sunMesh.position.copy(sunDir).multiplyScalar(480);
 
       if (Net.role !== 'client') {
         for (let i = mobs.length - 1; i >= 0; i--) {
           const m = mobs[i], nUp = m.pos.clone().normalize();
-          m.forward.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(m.up, nUp)).addScaledVector(nUp, -m.forward.dot(nUp)).normalize(); m.up.copy(nUp);
-          if (m.knockback.lengthSq() > 0.01) { const kb = m.pos.clone().addScaledVector(m.knockback, dt); if (!esPuntoSolido(kb.clone().addScaledVector(m.up, 0.45))) m.pos.copy(kb); m.knockback.multiplyScalar(Math.max(0, 1 - 8 * dt)); }
+          m.forward.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(m.up, nUp)).addScaledVector(nUp, -m.forward.dot(nUp)).normalize();
+          m.up.copy(nUp);
+
+          if (m.knockback.lengthSq() > 0.01) {
+            const kb = m.pos.clone().addScaledVector(m.knockback, dt);
+            if (!esPuntoSolido(kb.clone().addScaledVector(m.up, 0.55))) m.pos.copy(kb);
+            m.knockback.multiplyScalar(Math.max(0, 1 - 8 * dt));
+          }
           if (m.hurtTimer > 0) { m.hurtTimer = Math.max(0, m.hurtTimer - dt); m.body.material.emissive?.setHex(m.hurtTimer > 0 ? 0x991b1b : 0x000000); }
-          const vJ = player.pos.clone().sub(m.pos), distJ = vJ.length(), dirJ = vJ.clone().addScaledVector(m.up, -vJ.dot(m.up)); if (dirJ.lengthSq() > 0.001) dirJ.normalize();
-          m.aiTimer -= dt; if (m.fleeTimer > 0) m.fleeTimer -= dt;
+
+          const vJ = player.pos.clone().sub(m.pos), distJ = vJ.length();
+          if (distJ > 130.0) continue;
+
+          const dirJ = vJ.clone().addScaledVector(m.up, -vJ.dot(m.up));
+          if (dirJ.lengthSq() > 0.001) dirJ.normalize();
+          m.aiTimer -= dt;
+          if (m.fleeTimer > 0) m.fleeTimer -= dt;
+
           let spd = 0;
           if (m.type === 'sheep') {
-            if (m.fleeTimer > 0) { m.forward.copy(dirJ).negate(); spd = 4.4; }
-            else { if (m.aiTimer <= 0) { m.aiTimer = 2 + Math.random() * 3; m.forward.applyAxisAngle(m.up, (Math.random() - 0.5) * 2.4).addScaledVector(m.up, -m.forward.dot(m.up)).normalize(); } spd = m.aiTimer > 1.2 ? 1.5 : 0; }
-          } else {
-            if (distJ < 11 && distJ > 1.05) { m.forward.copy(dirJ); spd = 3.2; }
-            else { if (m.aiTimer <= 0) { m.aiTimer = 2 + Math.random() * 2; m.forward.applyAxisAngle(m.up, (Math.random() - 0.5) * 2.8).addScaledVector(m.up, -m.forward.dot(m.up)).normalize(); } spd = 1.8; }
-          }
-          if (spd > 0) {
-            const pb = m.pos.clone().addScaledVector(m.forward, 0.85), pu = pb.clone().normalize();
-            if (obtenerBloqueEnPunto(pb.clone().addScaledVector(pu, -0.35)) === 8 || !esPuntoSolido(pb.clone().addScaledVector(pu, -1.35)) || (esPuntoSolido(pb.clone().addScaledVector(pu, 0.45)) && esPuntoSolido(pb.clone().addScaledVector(pu, 1.25)))) {
-              m.forward.applyAxisAngle(m.up, 2.0).addScaledVector(m.up, -m.forward.dot(m.up)).normalize();
-            } else if (m.type === 'slime') { if (m.onGround) { m.velRadial = 5.6; m.onGround = false; } else m.pos.addScaledVector(m.forward, spd * dt); }
+            if (m.fleeTimer > 0 && dirJ.lengthSq() > 0.001) { m.forward.copy(dirJ).negate(); spd = 4.6; }
             else {
-              const np = m.pos.clone().addScaledVector(m.forward, spd * dt);
-              if (esPuntoSolido(pb.clone().addScaledVector(pu, 0.45)) && m.onGround) { m.pos.copy(np).normalize().multiplyScalar(RADIO_NUCLEO + Math.floor(pb.clone().addScaledVector(pu, 0.45).length() - RADIO_NUCLEO) + 1.02); m.velRadial = 0; }
-              else m.pos.copy(np);
+              if (m.aiTimer <= 0) {
+                m.aiTimer = 2.0 + Math.random() * 3.0;
+                m.forward.applyAxisAngle(m.up, (Math.random() - 0.5) * 2.2).addScaledVector(m.up, -m.forward.dot(m.up)).normalize();
+              }
+              spd = m.aiTimer > 0.9 ? 1.8 : 0;
+            }
+          } else {
+            if (distJ < 12.0 && distJ > 1.05 && dirJ.lengthSq() > 0.001) { m.forward.copy(dirJ); spd = 3.4; }
+            else {
+              if (m.aiTimer <= 0) {
+                m.aiTimer = 1.6 + Math.random() * 2.4;
+                m.forward.applyAxisAngle(m.up, (Math.random() - 0.5) * 2.6).addScaledVector(m.up, -m.forward.dot(m.up)).normalize();
+              }
+              spd = 2.1;
             }
           }
-          const pd = m.pos.clone().addScaledVector(m.up, -0.08 + m.velRadial * dt);
-          if (esPuntoSolido(pd) && m.velRadial <= 0) { m.pos.normalize().multiplyScalar(RADIO_NUCLEO + Math.floor(pd.length() - RADIO_NUCLEO) + 1.01); m.velRadial = 0; m.onGround = true; }
-          else { m.onGround = false; m.velRadial -= 20 * dt; m.pos.addScaledVector(m.up, m.velRadial * dt); }
+
+          if (spd > 0) {
+            const pb = m.pos.clone().addScaledVector(m.forward, 0.72), pu = pb.clone().normalize();
+            const enAguaAdelante = obtenerBloqueEnPunto(pb.clone().addScaledVector(pu, 0.2)) === 8 || obtenerBloqueEnPunto(pb.clone().addScaledVector(pu, -0.4)) === 8;
+            const muroBajo = esPuntoSolido(pb.clone().addScaledVector(pu, 0.55));
+            const muroAlto = esPuntoSolido(pb.clone().addScaledVector(pu, 1.45));
+            const sueloAdelante = esPuntoSolido(pb.clone().addScaledVector(pu, -0.55)) || esPuntoSolido(pb.clone().addScaledVector(pu, -1.45));
+
+            if (enAguaAdelante || !sueloAdelante || (muroBajo && muroAlto)) {
+              const giro = (Math.random() > 0.5 ? 1 : -1) * (1.5 + Math.random() * 1.1);
+              m.forward.applyAxisAngle(m.up, giro).addScaledVector(m.up, -m.forward.dot(m.up)).normalize();
+            } else if (m.type === 'slime') {
+              if (m.onGround) {
+                m.velRadial = 5.8; m.onGround = false;
+                if (distJ < 16) SoundEngine.playSlimeJump(THREE.MathUtils.clamp(1 - distJ / 16, 0, 1));
+              } else {
+                m.pos.addScaledVector(m.forward, spd * dt);
+              }
+            } else {
+              const np = m.pos.clone().addScaledVector(m.forward, spd * dt);
+              if (muroBajo && !muroAlto && m.onGround) {
+                const gyEsc = Math.floor(pb.clone().addScaledVector(pu, 0.55).length() - RADIO_NUCLEO);
+                m.pos.copy(np).normalize().multiplyScalar(RADIO_NUCLEO + gyEsc + 1.02);
+                m.velRadial = 0;
+              } else {
+                m.pos.copy(np);
+              }
+            }
+          }
+
+          const pd = m.pos.clone().addScaledVector(m.up, -0.06 + m.velRadial * dt);
+          if (esPuntoSolido(pd) && m.velRadial <= 0) {
+            const gyFloor = Math.floor(pd.length() - RADIO_NUCLEO);
+            m.pos.normalize().multiplyScalar(RADIO_NUCLEO + gyFloor + 1.01);
+            m.velRadial = 0; m.onGround = true;
+          } else {
+            m.onGround = false; m.velRadial -= 20 * dt; m.pos.addScaledVector(m.up, m.velRadial * dt);
+          }
+
+          if (obtenerBloqueEnPunto(m.pos.clone().addScaledVector(m.up, 0.3)) === 8) m.velRadial = 3.5;
           if (m.type === 'slime' && distJ < 1.15 && m.hurtTimer <= 0) daniarJugador(2, m.pos);
+
           m.mesh.position.copy(m.pos);
           const bY = m.up.clone(), bZ = m.forward.clone().negate(), bX = new THREE.Vector3().crossVectors(bY, bZ).normalize();
           m.mesh.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(bX, bY, bZ));
-          if (m.type === 'sheep' && m.legs.length === 4) { m.walkPhase += dt * spd * 5.5; const sw = spd > 0.1 ? Math.sin(m.walkPhase) * 0.55 : 0; m.legs[0].rotation.x = sw; m.legs[1].rotation.x = -sw; m.legs[2].rotation.x = -sw; m.legs[3].rotation.x = sw; }
+          if (m.type === 'sheep' && m.legs.length === 4) {
+            m.walkPhase += dt * spd * 5.5;
+            const sw = spd > 0.1 ? Math.sin(m.walkPhase) * 0.55 : 0;
+            m.legs[0].rotation.x = sw; m.legs[1].rotation.x = -sw; m.legs[2].rotation.x = -sw; m.legs[3].rotation.x = sw;
+          } else if (m.type === 'slime') {
+            const st = m.onGround ? 1.0 : (1.0 + Math.min(0.28, Math.abs(m.velRadial) * 0.04));
+            m.body.scale.set(1.0 / Math.sqrt(st), st, 1.0 / Math.sqrt(st));
+          }
         }
       }
 
@@ -1568,7 +1763,7 @@
       if (isMining && document.pointerLockElement === document.body && !craftingOpen && !chestOpen && !furnaceOpen && !chatOpen) {
         if (swingAnim <= 0.1) { swingAnim = 1.0; hitSoundPlayed = false; }
         raycaster.setFromCamera(new THREE.Vector2(0, 0), camera);
-        const hits = raycaster.intersectObjects([...opaqueMeshes, ...torchGroup.children, ...bedsGroup.children, ...chestsGroup.children, ...furnacesGroup.children], true);
+        const hits = raycaster.intersectObjects([...activeOpaqueMeshes, ...torchGroup.children, ...bedsGroup.children, ...chestsGroup.children, ...furnacesGroup.children], true);
         if (hits.length > 0 && hits[0].distance < 7.0) {
           const hit = hits[0]; let propC = null, isP = false, o = hit.object;
           while (o) { if (o === torchGroup) { isP = true; break; } if (o.userData?.bedCoord) { propC = o.userData.bedCoord; break; } if (o.userData?.chestCoord) { propC = o.userData.chestCoord; break; } if (o.userData?.furnaceCoord) { propC = o.userData.furnaceCoord; break; } o = o.parent; }
@@ -1643,7 +1838,7 @@
 
       const cCint = player.pos.clone().addScaledVector(player.up, 0.85);
       downRay.set(cCint, player.up.clone().negate());
-      const fH = downRay.intersectObjects([...opaqueMeshes, ...chestsGroup.children, ...furnacesGroup.children], true);
+      const fH = downRay.intersectObjects([...activeOpaqueMeshes, ...chestsGroup.children, ...furnacesGroup.children], true);
       const dSuelo = fH.length > 0 ? fH[0].distance - 0.85 : 999;
 
       if (enAgua) { player.onGround = false; player.velRadial = (!craftingOpen && !chestOpen && !furnaceOpen && !chatOpen && keys['Space']) ? 4.6 : Math.max(player.velRadial - 6 * dt, -2.2); }
@@ -1665,11 +1860,12 @@
       const elev = player.up.dot(sunDir); currentElevacionSolar = elev;
       const fDia = THREE.MathUtils.smoothstep(elev, -0.22, 0.28), fAt = Math.max(0, 1 - Math.abs(elev) * 4.5);
       tempSky.copy(nightSkyColor).lerp(daySkyColor, fDia).lerp(sunsetSkyColor, fAt * 0.65).multiplyScalar(fSup);
-      scene.background.copy(tempSky); scene.fog.color.copy(tempSky); scene.fog.density = ojosAgua ? 0.045 : (0.0045 + (1 - fSup) * 0.025);
+      scene.background.copy(tempSky); scene.fog.color.copy(tempSky); scene.fog.density = ojosAgua ? 0.045 : (0.0055 + (1 - fSup) * 0.025);
       ambientLight.intensity = (0.14 + 0.48 * fDia) * (0.25 + 0.75 * fSup); sunLight.intensity = (1.35 * fDia) * Math.pow(fSup, 1.8); starMat.opacity = (1 - fDia) * fSup * 0.9;
       document.getElementById('time-info').textContent = elev > 0.15 ? 'Día' : (elev > -0.15 ? 'Crepúsculo' : 'Noche');
       renderer.render(scene, camera);
     }
+
     window.addEventListener('resize', () => { camera.aspect = window.innerWidth / window.innerHeight; camera.updateProjectionMatrix(); renderer.setSize(window.innerWidth, window.innerHeight); });
     animate();
   </script>
